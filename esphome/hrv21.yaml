@@ -1,0 +1,47 @@
+# ESPHome-Konfiguration fuer den HRV21-Bus-Leser (ESP32 DevKit). NUR LESEN.
+# Verdrahtung: docs/connecting.md  (GND gemeinsam, D0 -> GPIO18, D1 -> GPIO19, je 1 kOhm in Serie)
+# Erst mit USB-Netzteil testen, 12-V-Versorgung erst danach.
+# Secrets: wifi_ssid und wifi_password (Standardnamen im ESPHome-Dashboard von Home Assistant).
+esphome:
+  name: hrv21
+
+esp32:
+  board: esp32dev
+  framework:
+    type: esp-idf
+
+logger:
+  level: INFO
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  ap:                    # Fallback-Hotspot, falls das WLAN nicht erreichbar ist
+    ssid: "hrv21-fallback"
+
+api:
+ota:
+  - platform: esphome
+
+external_components:
+  - source: github://flexcwheeler1/hrv21-bus@main
+    components: [hrv21_bus]
+    path: esphome/components
+  # Lokal statt GitHub (Dateien nach components/hrv21_bus/ kopieren):
+  # - source:
+  #     type: local
+  #     path: components
+  #   components: [hrv21_bus]
+
+hrv21_bus:
+  d0_pin: GPIO18      # Rahmen/Takt (Klemme 3)
+  d1_pin: GPIO19      # Daten (Klemme 4)
+  log_frames: true    # jeden Frame ins Log (Adresse + 11 Datenbits) – zum Sammeln von Daten
+  stage:
+    name: "HRV Lüftungsstufe"
+  setpoint:
+    name: "HRV Zuluft-Soll"
+  exhaust_raw:
+    name: "HRV Abluft roh (Kandidat)"
+  filter_warning:
+    name: "HRV Filterwarnung (Kandidat)"
