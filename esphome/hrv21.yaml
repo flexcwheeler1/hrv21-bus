@@ -24,9 +24,12 @@ ota:
   - platform: esphome
 
 external_components:
-  - source: github://flexcwheeler1/hrv21-bus@main
+  - source:
+      type: git
+      url: https://github.com/flexcwheeler1/hrv21-bus
+      ref: main
+      path: esphome/components
     components: [hrv21_bus]
-    path: esphome/components
   # Lokal statt GitHub (Dateien nach components/hrv21_bus/ kopieren):
   # - source:
   #     type: local
