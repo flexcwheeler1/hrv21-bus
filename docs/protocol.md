@@ -84,7 +84,7 @@ Gleichbedeutend: invertiertes Byte = 5·(T−10), also 0…100 für 10…30 °C 
 ## Kandidaten (noch nicht gesichert)
 
 - **0xBA, 9 Datenbits** (Zahl 373…378 in den Mitschnitten): ändert sich langsam über Stunden um einzelne Schritte und ist von Stufe und Sollwert unabhängig. Passt zur **Ablufttemperatur (Ist)**; die Skala (0,1 °C pro Schritt?) ist offen. Messpunkte: Display 18,3 °C am 20.12. um 21:36 Uhr (`filter_an`: 375), laut Erinnerung ca. 18,7 °C bei den Sollwert-Aufnahmen (378). Mit weiteren Punkten klären (mindestens 3 Punkte für eine lineare Skala).
-- **Filterwarnung (Abluftfilter wechseln):** Vermutlich an die **Adresse 0xBC** gebunden. In `filter_an` (Display zeigt Warnung, Stufe 1, Soll 19) erscheint 0xBC dreimal, einmal pro Polling-Zyklus, mit Daten `11111110111` (Bit 7 = 0). In **keiner** der 16 anderen Mitschnitte ohne Warnung kommt 0xBC vor; dort hat der Zyklus 25 Adressen, nicht 26. Hypothese: Bei aktiver Warnung kommt eine 26. Adresse in den Zyklus. **Bestätigung steht aus** (Gegenaufnahme `filter_aus` unter gleichen Bedingungen; ein einziger Mitschnitt mit Warnung).
+- **Filterwarnung (Abluftfilter wechseln):** *(überholt, siehe „Beobachtungen aus der ESP-Sitzung“: 0xBC fehlte bei aktiver Warnung)* Vermutlich an die **Adresse 0xBC** gebunden. In `filter_an` (Display zeigt Warnung, Stufe 1, Soll 19) erscheint 0xBC dreimal, einmal pro Polling-Zyklus, mit Daten `11111110111` (Bit 7 = 0). In **keiner** der 16 anderen Mitschnitte ohne Warnung kommt 0xBC vor; dort hat der Zyklus 25 Adressen, nicht 26. Hypothese: Bei aktiver Warnung kommt eine 26. Adresse in den Zyklus. **Bestätigung steht aus** (Gegenaufnahme `filter_aus` unter gleichen Bedingungen; ein einziger Mitschnitt mit Warnung).
 
 ## Noch offen
 
@@ -108,7 +108,7 @@ Frames stammen vom ESP (D0-Adressbit geprüft, ohne Padding). Einzelne Lesefehle
 
 ## Hypothesen (mittlere Konfidenz, nicht gesichert)
 
-- **D0-Bit = Richtungs-Flag:** gerade Adresse = Wert vom Gerät, ungerade = Vorgabe vom Bedienteil. Dafür spricht, dass `0xB7` (Sollwert) und `0xBD`/`0xB9` (Stufe) ungerade sind und `0xBC` (Filterwarnung, selbst noch Hypothese) gerade. Dazu passt ein Tri-State-Puffer (HEF40098) im Bedienteil. Das ist eine Deutung, kein Beleg; ein Gegenbeispiel wurde nicht gesucht.
+- **D0-Bit = Richtungs-Flag:** gerade Adresse = Wert vom Gerät, ungerade = Vorgabe vom Bedienteil. Dafür spricht, dass `0xB7` (Sollwert) und `0xBD`/`0xB9` (Stufe) ungerade sind. Ob das für alle ungeraden Adressen gilt, ist nicht geprüft. Dazu passt ein Tri-State-Puffer (HEF40098) im Bedienteil. Das ist eine Deutung, kein Beleg; ein Gegenbeispiel wurde nicht gesucht.
 - **0xBA = Ablufttemperatur:** 375 ↔ 18,3 °C, Skala offen, erst 1 Punkt.
 - ~~0xBC = Filterwarnung~~ (siehe Beobachtungen: durch die Sitzung vom 2026-12-21 nicht gestützt, 0xBC fehlte bei aktiver Warnung).
 
