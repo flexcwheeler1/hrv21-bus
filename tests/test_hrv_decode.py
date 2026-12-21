@@ -77,6 +77,38 @@ class Tools(unittest.TestCase):
         self.assertIn('variabel', out)
 
 
+class SessionTools(unittest.TestCase):
+    def test_feed_line_formats(self):
+        import tempfile, hrv_session as hs
+        with tempfile.TemporaryDirectory() as d:
+            ses = hs.Session(os.path.join(d, 's.jsonl'), 'test')
+            self.assertTrue(ses.feed_line('\x1b[0;32m[I][hrv21_bus:170]: frame addr=0xB7 data9=110100101\x1b[0m'))
+            self.assertTrue(ses.feed_line('[I][hrv21_bus:170]: frame addr=0xBA data=10111110111'))   # aeltere Firmware
+            self.assertFalse(ses.feed_line('[I][wifi:1]: irgendwas'))
+            self.assertFalse(ses.feed_line('[W][hrv21_bus:1]: frame VERWORFEN (D0-Adressbit passt nicht) addr=0x82'))
+            self.assertEqual([(a, d9) for _, a, d9 in ses.frames], [(0xB7, '110100101'), (0xBA, '101111101')])
+            ses.f.close()
+            lines = open(os.path.join(d, 's.jsonl')).read().splitlines()
+            self.assertEqual(len(lines), 1 + 2 + 1)     # meta, 2 Frames, 1 Warnzeile
+
+    def test_steps_finds_stage_change(self):
+        import json, tempfile
+        fr = h.frames(os.path.join(CAP, 'stufe_a.sr'))
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, 's.jsonl')
+            with open(p, 'w') as f:
+                for t, a, v in fr:
+                    f.write(json.dumps({'k': 'f', 't': t, 'a': int(a, 2), 'd': v[:9]}) + '\n')
+                f.write(json.dumps({'k': 'step', 'name': 'ruhe', 't0': 0.0, 't1': 3.5, 'typed': ''}) + '\n')
+                f.write(json.dumps({'k': 'step', 'name': 'stufe2', 't0': 3.9, 't1': 6.0, 'typed': '2'}) + '\n')
+            out = run(h.cmd_steps, [p, '--settle', '0'])
+            self.assertIn('0xBD  101110110 -> 101110101  Bits 7,8', out)
+            self.assertIn('Eingabe: 2', out)
+            # jsonl funktioniert auch in den anderen Analysebefehlen, check/d0 ueberspringen sie
+            self.assertIn('0xBD', run(h.cmd_analyze, [p]))
+            self.assertEqual(h.check_stats([p])['tot'], 0)
+
+
 class CppConsistency(unittest.TestCase):
     """Die Tabellen der ESPHome-Komponente muessen zum Python-Decoder passen (9 Datenbits ohne Padding)."""
 

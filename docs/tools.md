@@ -11,6 +11,7 @@ Stoerframes (Padding ≠ `11` oder Adresse nicht unter den 25 bekannten) werden 
 | `bits D [--addr 0xB7] [--stable N]` | zeitliche Änderungen einzelner Datenbits (`t=… 0xBD … bit7 1->0, bit8 0->1`). `--stable 2` unterdrückt einzelne Störframes, braucht aber längere Mitschnitte |
 | `cycle D...` | zerlegt die Adressfolge an einer Ankeradresse (kleinste häufige bekannte Adresse); meldet je Durchlauf **fehlende** und **zusätzliche** Adressen gegenüber der häufigsten Folge und gegenüber den 25 bekannten. Bei Mitschnitten mit Störframes erscheinen einzelne Adressen als „fehlt“ |
 | `d0 D... [--from 21] [--all]` | D0-Pulsbreiten je Run-Index (Run 0 = High nach der Pause), Standard ab Run 21 (zweite Frame-Hälfte). Konstante Runs werden als solche gemeldet, variable mit Breitenverteilung und dem Anteil, den das Adress-LSB erklärt |
+| `steps S.jsonl [--ref ruhe] [--settle 3]` | Auswertung einer Sitzung von `hrv_session.py` ([session.md](session.md)): je Schritt geänderte Adressen/Bits gegenüber der Referenz |
 | `table`, `stage`, `info`, `frames`, `diff A B` | wie bisher |
 
 ## Tests

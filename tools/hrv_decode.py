@@ -15,6 +15,8 @@ ohne sigrok oder numpy. Nur Python 3.8+.
   hrv_decode.py bits D [--addr 0xB7] [--stable 1]   zeitliche Aenderungen einzelner Datenbits
   hrv_decode.py cycle D...                   Polling-Zyklus: fehlende/zusaetzliche Adressen je Durchlauf
   hrv_decode.py d0 D... [--from 21] [--all]  D0-Pulsbreiten je Run (Standard: 2. Frame-Haelfte)
+  hrv_decode.py steps S.jsonl [--ref ruhe]   Sitzung von hrv_session.py: je Schritt geaenderte Adressen/Bits
+  (analyze/compare/bits/cycle lesen auch .jsonl-Sitzungen; check/d0 brauchen D0-Daten und ueberspringen sie)
 
 Protokoll siehe ../PROTOKOLL.md. Bitzeit-Einheit U = 0,7075 ms.
 """
@@ -57,7 +59,11 @@ def frames(path, off=SAMPLE_OFF):
 
 
 def frames_ext(path, off=SAMPLE_OFF):
-    """Wie frames(), zusaetzlich je Frame die ersten 42 D0-Run-Laengen in Einheiten U (gerundet)."""
+    """Wie frames(), zusaetzlich je Frame die ersten 42 D0-Run-Laengen in Einheiten U (gerundet).
+    .jsonl-Sitzungen (hrv_session.py) enthalten keine D0-Daten (Laenge-Liste leer, Padding als '11' angenommen)."""
+    if path.endswith('.jsonl'):
+        ses = load_session(path)
+        return [(t, format(a, '08b'), d9 + '11', []) for t, a, d9 in ses['frames']]
     sr, d = load_sr(path)
     U = UNIT_S * sr
     b0, b1 = channel(d, 0), channel(d, 1)
@@ -75,6 +81,93 @@ def frames_ext(path, off=SAMPLE_OFF):
         rl = [round(runs[i][1] / U) for i in range(k, min(k + 42, len(runs)))]
         out.append((s / sr, bits[:8], bits[8:], rl))
     return out
+
+
+def load_session(path):
+    """Liest eine Sitzungsdatei (JSONL). Frames (t, adresse, 9 Datenbits) und Schritte."""
+    import json
+    ses = {'meta': {}, 'frames': [], 'steps': []}
+    with open(path) as f:
+        for line in f:
+            line = line.strip()
+            if not line:
+                continue
+            o = json.loads(line)
+            k = o.get('k')
+            if k == 'f':
+                ses['frames'].append((o['t'], o['a'], o['d']))
+            elif k == 'step':
+                ses['steps'].append(o)
+            elif k == 'meta':
+                ses['meta'].update(o)
+    return ses
+
+
+def window_modes(frames, t0, t1):
+    """Je Adresse (Mehrheitswert, Anzahl, Anteil, verschiedene Werte) fuer Frames mit t0 <= t < t1."""
+    g = defaultdict(list)
+    for t, a, d in frames:
+        if t0 <= t < t1:
+            g[a].append(d)
+    out = {}
+    for a, vals in g.items():
+        c = Counter(vals)
+        v, n = c.most_common(1)[0]
+        out[a] = (v, len(vals), n / len(vals), len(c))
+    return out
+
+
+def noisy_addrs(modes):
+    """Adressen, die auch in Ruhe staendig wechseln (z. B. 0xB2/0xB6): nicht als Aenderung werten."""
+    return {a for a, (v, n, share, k) in modes.items() if n >= 4 and (k >= 3 or share < 0.7)}
+
+
+def diff_modes(ref, cur, noisy=()):
+    """Liste (adresse, alt, neu, bitpositionen) fuer geaenderte, neue und fehlende Adressen."""
+    out = []
+    for a in sorted(set(ref) | set(cur)):
+        if a in noisy:
+            continue
+        r, c = ref.get(a), cur.get(a)
+        if r and c and r[0] != c[0]:
+            out.append((a, r[0], c[0], [k for k in range(9) if r[0][k] != c[0][k]]))
+        elif r and not c:
+            out.append((a, r[0], None, []))
+        elif c and not r:
+            out.append((a, None, c[0], []))
+    return out
+
+
+def cmd_steps(argv):
+    ap = argparse.ArgumentParser(prog='steps')
+    ap.add_argument('file')
+    ap.add_argument('--ref', default='ruhe', help='Name des Referenzschritts (Standard: ruhe)')
+    ap.add_argument('--settle', type=float, default=3.0, help='Sekunden nach Schrittbeginn ignorieren (Anzeige/Zyklus)')
+    o = ap.parse_args(argv)
+    ses = load_session(o.file)
+    steps = [s for s in ses['steps'] if not s.get('skipped')]
+    ref = next((s for s in steps if s['name'] == o.ref), None)
+    if ref is None:
+        sys.exit('Referenzschritt "%s" nicht gefunden. Vorhanden: %s' % (o.ref, ', '.join(s['name'] for s in steps)))
+    rmodes = window_modes(ses['frames'], ref['t0'] + o.settle, ref['t1'])
+    noisy = noisy_addrs(rmodes)
+    print('Referenz "%s": %d Adressen, unruhig (ignoriert): %s' % (
+        ref['name'], len(rmodes), ' '.join('0x%02X' % a for a in sorted(noisy)) or '-'))
+    for s in steps:
+        if s is ref:
+            continue
+        cmodes = window_modes(ses['frames'], s['t0'] + o.settle, s['t1'])
+        d = diff_modes(rmodes, cmodes, noisy)
+        print('\n== %s  (%d Adressen)%s' % (s['name'], len(cmodes), ('   Eingabe: ' + s['typed']) if s.get('typed') else ''))
+        if not d:
+            print('   keine Aenderung gegenueber "%s"' % ref['name'])
+        for a, old, new, bits in d:
+            if new is None:
+                print('   0x%02X  fehlt (vorher %s)' % (a, old))
+            elif old is None:
+                print('   0x%02X  NEU   %s' % (a, new))
+            else:
+                print('   0x%02X  %s -> %s  Bits %s' % (a, old, new, ','.join(map(str, bits))))
 
 
 def table(path):
@@ -135,7 +228,7 @@ def check_stats(paths):
     r = dict(tot=0, pad_ok=0, pl=0, pl_ok=0, raw_ok=0, pad_bad=[], d0_bad=[], skipped=[])
     for path in paths:
         fr = frames_ext(path)
-        if not fr or all(a == '11111111' for _, a, _, _ in fr):
+        if path.endswith('.jsonl') or not fr or all(a == '11111111' for _, a, _, _ in fr):
             r['skipped'].append(path)
             continue
         for t, a, v, rl in fr:
@@ -165,7 +258,7 @@ def cmd_check(paths):
     Exit 1, wenn ein plausibler Frame die D0-Regel verletzt."""
     r = check_stats(paths)
     for p in r['skipped']:
-        print('%s: uebersprungen (D1 inaktiv, keine Adressen)' % p)
+        print('%s: uebersprungen (D1 inaktiv oder keine D0-Daten)' % p)
     print('Frames gewertet: %d' % r['tot'])
     print('Padding "11":    %d / %d' % (r['pad_ok'], r['tot']))
     for p, t, a, v in r['pad_bad']:
@@ -374,4 +467,5 @@ if __name__ == '__main__':
     elif c == 'bits': cmd_bits(sys.argv[2:])
     elif c == 'cycle': cmd_cycle(sys.argv[2:])
     elif c == 'd0': cmd_d0(sys.argv[2:])
+    elif c == 'steps': cmd_steps(sys.argv[2:])
     else: print(__doc__); sys.exit(1)
