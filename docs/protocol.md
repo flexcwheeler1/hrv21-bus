@@ -95,6 +95,17 @@ Gleichbedeutend: invertiertes Byte = 5·(T−10), also 0…100 für 10…30 °C 
 - Temperaturen (Ab‑/Zuluft, Außen) und Drehzahlen (Menü Z1/Z2 an der Fachmannebene, PIN nötig): welche Adressen?
 - Schreibrichtung: Kann man Stufe/Soll vom ESP aus **senden**? Dafür muss geklärt werden, wer den Takt (D0) treibt und wer D1. *Nicht untersucht*, Eingriff am Bus mit Vorsicht (12‑V‑Versorgung vom Gerät, Pegel 3,3 V).
 
+## Beobachtungen aus der ESP-Sitzung vom 2026-12-21 (`captures/session_20261221_2150.jsonl`, ca. 13 min)
+
+Frames stammen vom ESP (D0-Adressbit geprüft, ohne Padding). Einzelne Lesefehler sind möglich.
+
+- **Kette Bus → ESP → HA funktioniert:** Sollwert +1 ergibt `0xB7` = `110011011` (byte 205 → 20 °C), zurück `110100101` (19 °C). Stufe 2 ändert `0xB9` auf `111101101`, `0xAB`/`0xAF` wie in der Tabelle oben.
+- **Der Polling-Zyklus ist nicht konstant**, sondern wechselt zwischen Zuständen (Ursache offen): kurz (13–19 Adressen, nur 1–4 ungerade, u. a. in den ersten ca. 170 s und beim Seitenblättern in Z1), voll (25 Adressen) und voll + `0xBC` (26 Adressen). Die Aussage „immer 25 Adressen“ gilt also nur für den vollen Zustand.
+- **`0xBC` kommt und geht in Blöcken** (sichtbar etwa 14–190 s und ab ca. 395 s, nicht in 190–395 s), mit fast immer denselben Datenbits `111111101`. Mit `0xBC` ändern sich zugleich `0xBB` (`101100000` → `111100000`, Bit 1) und `0xBE` (`101000000` → `101010000`, Bit 4). Die Zuordnung „0xBC = Filterwarnung“ ist damit **nicht bestätigt**: Es könnte ein anderer, wechselnder Zustand sein, an den auch 0xBB/0xBE gekoppelt sind. Was Display und rote LED in den Blöcken zeigten, ist nicht notiert.
+- **`0xBF`** (3 Frames) und **`0x77`** (1 Frame) kamen nur einzeln vor, vermutlich Lesefehler.
+- **`0xB2` als Drehzahl-Kandidat (Hypothese, 1 Punkt):** In Ruhe/Z1 `459…466` bei angezeigten 1945 U/min (Z1, Abluft), also grob 4,2 U/min je Schritt. Der Wert fällt nach Stufe 4 → 1 (321…386) und steigt bei Stufe 2 (402…477), passt also zu einem Hochlauf. `0xB6` schwankt zu stark (262…502 in einem Fenster), Zuordnung offen. Die frühere Vermutung „Uhrzeit/Zähler“ für 0xB2/0xB6 ist damit unwahrscheinlicher.
+- Z2 zeigte ganzzahlig „Abluft 18, Zuluft 10“; `0xBA` lag bei `378…380`. Das ist kein neuer Skalenpunkt.
+
 ## Hypothesen (mittlere Konfidenz, nicht gesichert)
 
 - **D0-Bit = Richtungs-Flag:** gerade Adresse = Wert vom Gerät, ungerade = Vorgabe vom Bedienteil. Dafür spricht, dass `0xB7` (Sollwert) und `0xBD`/`0xB9` (Stufe) ungerade sind und `0xBC` (Filterwarnung, selbst noch Hypothese) gerade. Dazu passt ein Tri-State-Puffer (HEF40098) im Bedienteil. Das ist eine Deutung, kein Beleg; ein Gegenbeispiel wurde nicht gesucht.

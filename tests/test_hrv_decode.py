@@ -101,7 +101,7 @@ class SessionTools(unittest.TestCase):
                     f.write(json.dumps({'k': 'f', 't': t, 'a': int(a, 2), 'd': v[:9]}) + '\n')
                 f.write(json.dumps({'k': 'step', 'name': 'ruhe', 't0': 0.0, 't1': 3.5, 'typed': ''}) + '\n')
                 f.write(json.dumps({'k': 'step', 'name': 'stufe2', 't0': 3.9, 't1': 6.0, 'typed': '2'}) + '\n')
-            out = run(h.cmd_steps, [p, '--settle', '0'])
+            out = run(h.cmd_steps, [p, '--settle', '0', '--min-n', '1'])
             self.assertIn('0xBD  101110110 -> 101110101  Bits 7,8', out)
             self.assertIn('Eingabe: 2', out)
             # jsonl funktioniert auch in den anderen Analysebefehlen, check/d0 ueberspringen sie

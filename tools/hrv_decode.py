@@ -103,14 +103,17 @@ def load_session(path):
     return ses
 
 
-def window_modes(frames, t0, t1):
-    """Je Adresse (Mehrheitswert, Anzahl, Anteil, verschiedene Werte) fuer Frames mit t0 <= t < t1."""
+def window_modes(frames, t0, t1, min_n=2):
+    """Je Adresse (Mehrheitswert, Anzahl, Anteil, verschiedene Werte) fuer Frames mit t0 <= t < t1.
+    Adressen mit weniger als min_n Frames im Fenster (einzelne Fehlframes) werden weggelassen."""
     g = defaultdict(list)
     for t, a, d in frames:
         if t0 <= t < t1:
             g[a].append(d)
     out = {}
     for a, vals in g.items():
+        if len(vals) < min_n:
+            continue
         c = Counter(vals)
         v, n = c.most_common(1)[0]
         out[a] = (v, len(vals), n / len(vals), len(c))
@@ -143,20 +146,21 @@ def cmd_steps(argv):
     ap.add_argument('file')
     ap.add_argument('--ref', default='ruhe', help='Name des Referenzschritts (Standard: ruhe)')
     ap.add_argument('--settle', type=float, default=3.0, help='Sekunden nach Schrittbeginn ignorieren (Anzeige/Zyklus)')
+    ap.add_argument('--min-n', type=int, default=2, help='Adressen mit weniger Frames im Fenster ignorieren (Standard 2)')
     o = ap.parse_args(argv)
     ses = load_session(o.file)
     steps = [s for s in ses['steps'] if not s.get('skipped')]
     ref = next((s for s in steps if s['name'] == o.ref), None)
     if ref is None:
         sys.exit('Referenzschritt "%s" nicht gefunden. Vorhanden: %s' % (o.ref, ', '.join(s['name'] for s in steps)))
-    rmodes = window_modes(ses['frames'], ref['t0'] + o.settle, ref['t1'])
+    rmodes = window_modes(ses['frames'], ref['t0'] + o.settle, ref['t1'], o.min_n)
     noisy = noisy_addrs(rmodes)
     print('Referenz "%s": %d Adressen, unruhig (ignoriert): %s' % (
         ref['name'], len(rmodes), ' '.join('0x%02X' % a for a in sorted(noisy)) or '-'))
     for s in steps:
         if s is ref:
             continue
-        cmodes = window_modes(ses['frames'], s['t0'] + o.settle, s['t1'])
+        cmodes = window_modes(ses['frames'], s['t0'] + o.settle, s['t1'], o.min_n)
         d = diff_modes(rmodes, cmodes, noisy)
         print('\n== %s  (%d Adressen)%s' % (s['name'], len(cmodes), ('   Eingabe: ' + s['typed']) if s.get('typed') else ''))
         if not d:
@@ -280,11 +284,12 @@ def _plain(path, include_odd=False):
     """Frames einer Datei; Stoerframes (Padding != 11 oder unbekannte Adresse) werden weggelassen,
     ausser include_odd. D1-inaktive Dateien liefern eine leere Liste."""
     out = []
+    ses = path.endswith('.jsonl')   # ESP-Sitzung: Frames sind schon D0-geprueft, auch Adressen wie 0xBC behalten
     for t, a, v, rl in frames_ext(path):
         ai = int(a, 2)
         if ai == 0xFF and v == '1' * 11:
             continue
-        if include_odd or (v[9:] == '11' and ai in KNOWN_ADDR):
+        if include_odd or ses or (v[9:] == '11' and ai in KNOWN_ADDR):
             out.append((t, ai, v, rl))
     return out
 
