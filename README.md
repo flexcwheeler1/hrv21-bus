@@ -1,8 +1,10 @@
 # hrv21-bus
 
-Reverse Engineering des Bedienteil-Busses von Lüftungsgeräten **Buderus Logavent HRV21** (V2/31/41) – mit dem Ziel, Werte in **Home Assistant / ESPHome** zu bekommen.
+Reverse Engineering des Bedienteil-Busses von Lüftungsgeräten **Buderus Logavent HRV21** – mit dem Ziel, Werte in **Home Assistant / ESPHome** zu bekommen.
 
-*English in short: community reverse-engineering of the two-wire remote-control bus of the Buderus Logavent HRV21 heat-recovery ventilation unit. Frame format, fan-stage and setpoint decoding are known; temperatures, checksum (none found so far) and sending are open. Captures and decoder included, contributions of logic-analyzer captures welcome.*
+> **Getestet nur an einer HRV21.** Die Anleitung (6 720 649 004) gilt auch für die Varianten **V2, HRV31 und HRV41**. Ob diese Geräte dieselbe Bedienteil-Elektronik und dasselbe Protokoll nutzen, ist **unbekannt**. Besitzer dieser Modelle: Mitschnitte sind willkommen (siehe [CONTRIBUTING.md](CONTRIBUTING.md)).
+
+*English in short: community reverse-engineering of the two-wire remote-control bus of the Buderus Logavent HRV21 heat-recovery ventilation unit (tested on one HRV21 only; HRV31/HRV41/V2 share the manual, but it is unknown whether they share the protocol). Frame format, fan-stage and setpoint decoding are known; temperatures, checksum (none found so far) and sending are open. Captures and decoder included, contributions of logic-analyzer captures welcome.*
 
 > **Nicht verbunden mit Buderus, Bosch oder Junkers.** Alle Namen und Marken gehören ihren Inhabern. Dies ist ein privates Hobbyprojekt; der Hersteller hat kein Protokoll veröffentlicht.
 
