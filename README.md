@@ -2,7 +2,7 @@
 
 Reverse Engineering des Bedienteil-Busses von Lüftungsgeräten **Buderus Logavent HRV21** (V2/31/41) – mit dem Ziel, Werte in **Home Assistant / ESPHome** zu bekommen.
 
-*English in short: community reverse-engineering of the two-wire remote-control bus of the Buderus Logavent HRV21 heat-recovery ventilation unit. Frame format and fan-stage decoding are known; setpoint, temperatures, checksum and sending are open. Captures and decoder included, contributions of logic-analyzer captures welcome.*
+*English in short: community reverse-engineering of the two-wire remote-control bus of the Buderus Logavent HRV21 heat-recovery ventilation unit. Frame format, fan-stage and setpoint decoding are known; temperatures, checksum (none found so far) and sending are open. Captures and decoder included, contributions of logic-analyzer captures welcome.*
 
 > **Nicht verbunden mit Buderus, Bosch oder Junkers.** Alle Namen und Marken gehören ihren Inhabern. Dies ist ein privates Hobbyprojekt; der Hersteller hat kein Protokoll veröffentlicht.
 
@@ -20,11 +20,12 @@ Reverse Engineering des Bedienteil-Busses von Lüftungsgeräten **Buderus Logave
 |---|---|
 | Physik und Pegel | gemessen |
 | Zeitraster (U = 0,7075 ms) und Frame-Aufbau | **gesichert** |
-| 8 Bit Adresse + 11 Bit Daten, 25 Adressen im Polling-Zyklus | **gesichert** |
+| 8 Bit Adresse + 9 Bit Daten + 2 Padding-Bits (`11`), 25 Adressen im Polling-Zyklus | **gesichert** (759/763 Frames mit Padding `11`) |
+| D0 trägt genau 1 variables Bit (Adress-LSB, Pulsbreiten an Run 20/36) | **gesichert** (757/757 plausible Frames), Deutung offen |
 | Lüftungsstufe 1–4 (Adressen 0xBD, 0xB9) | **gesichert**, 3 Läufe |
 | Sollwert (0xB7: 305 − 5·T) | **gesichert**, 7 Punkte |
 | Temperaturen (0xBA Kandidat), Drehzahlen, Bypass, Filterwarnung | offen |
-| Prüfsumme | offen |
+| Prüfsumme | keine gefunden (nicht ausgeschlossen) |
 | Senden (Stufe setzen) | nicht untersucht |
 
 Details: [docs/protocol.md](docs/protocol.md).

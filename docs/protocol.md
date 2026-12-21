@@ -2,7 +2,7 @@
 
 *Nicht mit Buderus/Bosch/Junkers verbunden. Hobbyprojekt, keine Gewähr.*
 
-Stand: 2026-12-20. **Alles hier ist aus Mitschnitten abgeleitet, nicht aus Herstellerdoku.** Sicher / vermutet ist jeweils markiert.
+Stand: 2026-12-21. **Alles hier ist aus Mitschnitten abgeleitet, nicht aus Herstellerdoku.** Sicher / vermutet ist jeweils markiert.
 
 ## Physik
 
@@ -17,22 +17,43 @@ Stand: 2026-12-20. **Alles hier ist aus Mitschnitten abgeleitet, nicht aus Herst
 - Frame alle ≈ 86 ms (≈ 11,6 Frames/s), Dauer 83 U ≈ 58,7 ms, danach Pause (variiert, 22–63 U).
 - Kein UART: Standard-UART-Parameter (7/8 Bit, N/E/O, 1/2 Stop, normal/invertiert) passen weder auf D0 noch D1.
 
-## Frame (sicher bis auf Bedeutung der Bits)
+## Frameaufbau (sicher)
 
-- **D0** (Ruhepegel low): Frame-Start = Anstieg nach einer Pause ≥ 8 U. Header `11000110`, danach ca. 20 Slots à 4 U (`1110`). In der zweiten Frame-Hälfte verschiebt sich die fallende Flanke je nach Frame um 1 U (Pulsbreite 3 U oder 4 U) → D0 trägt hier selbst ein paar Datenbits (noch nicht ausgewertet).
-- **D1** (Ruhepegel high): Der D1-Burst beginnt **1 U nach D0‑Frame‑Start**. Danach 19 Bit‑Zellen à 4 U. Die Zellen sind **ab Einheit 8 nach Frame‑Start** ausgerichtet; Abtastung in der Zellmitte bei **t = 7,5 + 4·j U** (j = 0..18). Flanken driften später im Frame um bis zu 1 U – Abtastpunkt vor der Zellmitte wählen (7,5 statt 8,5).
-- Die 19 Bits: **8 Bit Adresse (MSB zuerst) + 11 Bit Daten**. Ob die letzten Bits eine Prüfsumme sind, ist **offen**.
+Nachgerechnet mit `python3 -I tools/hrv_decode.py check captures/*.sr` (siehe unten).
+
+- **D1** (Ruhepegel high): Der D1-Burst beginnt **1 U nach D0‑Frame‑Start**. Danach 19 Bit‑Zellen à 4 U, ab Einheit 8 nach Frame‑Start ausgerichtet; Abtastung in der Zellmitte bei **t = 7,5 + 4·j U** (j = 0..18). Flanken driften später im Frame um bis zu 1 U, deshalb vor der Zellmitte abtasten (7,5 statt 8,5).
+- Die 19 Bits sind **8 Bit Adresse (MSB zuerst) + 9 Bit Daten + 2 Padding-Bits**.
+- **Padding = `11`** in 759 von 763 Frames (7 Dateien mit aktivem D1; `01_erste_aufnahme` wird übersprungen, weil D1 dort inaktiv war; zählt man sie mit, sind es 869 von 873). Die 4 Abweichungen sind **nicht erklärt** (Vermutung: Abtast-Drift oder gestörter Frame, nicht getestet). Eine davon hat zudem eine unbekannte Adresse (0x50).
+- **Frühere Doku sprach von 11 Datenbits.** Das waren 9 Daten + 2 Padding-Bits. Die Wertetabellen unten sind weiter in der 11-Bit-Schreibweise angegeben (die letzten zwei Bits sind das Padding).
+- **Prüfsumme: keine gefunden.** Belegt sind nur konstante Padding-Bits und negative lineare bzw. Paritätstests. Eine nichtlineare Prüfsumme innerhalb der 9 Datenbits ist damit **nicht ausgeschlossen**.
+
+## D0 (sicher)
+
+- D0 (Ruhepegel low): Frame-Start = Anstieg nach einer Pause ≥ 8 U. Danach rund 42 Runs (Hoch-/Tiefphasen) bis zum Frame-Ende; Header `11000110`, anschließend Slots à 4 U (`1110`).
+- **D0 trägt genau ein variables Bit: das niedrigste Adressbit (gerade/ungerade).** Es steckt in zwei High-Pulsbreiten pro Frame (Run-Index ab Frame-Start, Run 0 = erster High-Run):
+  - **Run 20:** 4 U bei gerader Adresse, 3 U bei ungerader.
+  - **Run 36:** 2 U bei gerader Adresse, 3 U bei ungerader.
+- Alle anderen D0-Runs sind konstant. Der letzte Run (Pause) schwankt und ist Rauschen.
+- Prüfung: Bei den 757 plausiblen Frames (Padding `11`, Adresse unter den 25 bekannten) stimmt die Regel in **757 von 757**. Über alle 763 Frames sind es 759, die 4 Ausnahmen sind Störframes (unbekannte Adresse oder Padding ≠ `11`). „100 %“ gilt also nur für die gefilterten Frames.
+- Das ist **nur ein Zusammenhang in den Pulsbreiten**. Es heißt nicht, dass es eine Parität ist, dass das Gerät antwortet oder dass der Bus bidirektional ist.
+
+## Prüfkommando
+
+```
+python3 -I tools/hrv_decode.py check captures/*.sr
+```
+
+Zählt Padding-Bits und prüft die D0-Regel an Run 20 und 36. Exit-Code 1, wenn ein plausibler Frame die D0-Regel verletzt. Als Regressionstest nutzbar.
 
 ## Polling-Zyklus (sicher)
 
 - Pro Frame wird eine andere Adresse gesendet; ein Durchlauf aller **25 Adressen** dauert ≈ 2,1 s und wiederholt sich.
 - Adressen: `A0 A2 A4 A6 A7 A8 A9 AA AB AC AD AE AF B0 B1 B2 B4 B6 B7 B8 B9 BA BB BD BE`.
-- **Gerade Adressen** wirken wie Rückmeldungen vom Gerät (Werte laufen langsam hoch, z. B. 0xB4 beim Gebläse‑Hochlauf), **ungerade** wie Vorgaben vom Bedienteil (Stufe) – *Vermutung*, mit Ausnahmen.
-- `0xB2` und `0xB6` ändern sich bei jedem Zyklus auch ohne Bedienung (Uhrzeit/Messwerte?) – *offen*.
+- `0xB2` und `0xB6` ändern sich auch ohne Bedienung. Bedeutung **offen** (der Wertebereich von 0xB6, etwa 310…334, passt nicht zu Sekunden oder Minuten).
 
-## Lüftungsstufen (sicher, reproduziert in 3 Läufen)
+## Lüftungsstufen (0xBD, 0xB9 sicher; übrige Zeilen nicht verifiziert)
 
-Daten‑Bits (11 Stück) bei Stufe 1 / 2 / 3 / 4:
+Datenbits (9 Daten + 2 Padding, als 11 Stück geschrieben) bei Stufe 1 / 2 / 3 / 4:
 
 | Adr. | Stufe 1 | Stufe 2 | Stufe 3 | Stufe 4 |
 |---|---|---|---|---|
@@ -45,13 +66,12 @@ Daten‑Bits (11 Stück) bei Stufe 1 / 2 / 3 / 4:
 | 0xA9 | 11111101011 | 11111101011 | 11111100011 | 11111100011 |
 | 0xA0 | 11111111111 | 11111111111 | 11111111111 | 11111111011 |
 
-- `0xBD` und `0xB9` unterscheiden alle vier Stufen eindeutig. `tools/hrv_decode.py stage` nutzt sie.
+- **Nur `0xBD` und `0xB9`** sind gesichert (reproduziert in 3 Läufen); sie unterscheiden alle vier Stufen eindeutig. Die übrigen Zeilen (`0xA2`, `0xAB`, `0xAF`, `0xAD`, `0xA9`, `0xA0`) sind in den Mitschnitten beobachtet, aber **nicht verifiziert** und nicht gedeutet. `tools/hrv_decode.py stage` nutzt sie.
 - Der neue Wert erscheint 1–2 s nach dem Tastendruck (Polling‑Zyklus).
-- `0xA0`: Nur in Stufe 4 ein Bit auf 0 → möglicherweise „Intensivlüftung aktiv“ (*Vermutung*).
 
 ## Sollwert (sicher, 7 Punkte exakt)
 
-Adresse **0xB7**, erste 8 Datenbits (MSB zuerst) = **305 − 5·T**, T = Zuluft-Sollwert in °C (ganzzahlig, 10…30). Die letzten 3 Datenbits waren immer `111`.
+Adresse **0xB7**, erste 8 der 9 Datenbits (MSB zuerst) = **305 − 5·T**, T = Zuluft-Sollwert in °C (ganzzahlig, 10…30). Das 9. Datenbit und die 2 Padding-Bits waren immer `111`.
 
 | T (°C) | 10 | 15 | 19 | 20 | 21 | 25 | 30 |
 |---|---|---|---|---|---|---|---|
@@ -61,15 +81,22 @@ Gleichbedeutend: invertiertes Byte = 5·(T−10), also 0…100 für 10…30 °C 
 
 ## Kandidaten (noch nicht gesichert)
 
-- **0xBA, erste 9 Datenbits** (Zahl 373…378 in den Mitschnitten): ändert sich langsam über Stunden um einzelne Schritte und ist von Stufe und Sollwert unabhängig. Passt zur **Ablufttemperatur (Ist)**; die Skala (0,1 °C pro Schritt?) ist offen. Messpunkte: Display 18,3 °C am 20.12. um 21:36 Uhr (`filter_an`: 375), laut Erinnerung ca. 18,7 °C bei den Sollwert-Aufnahmen (378). Mit weiteren Punkten klären.
-- **0xA2** (gerade Adresse): ändert sich mit der Stufe (Drehzahl-Rückmeldung?) und weiteren Zuständen; **nicht** als Filterwarnung bestätigt.
+- **0xBA, 9 Datenbits** (Zahl 373…378 in den Mitschnitten): ändert sich langsam über Stunden um einzelne Schritte und ist von Stufe und Sollwert unabhängig. Passt zur **Ablufttemperatur (Ist)**; die Skala (0,1 °C pro Schritt?) ist offen. Messpunkte: Display 18,3 °C am 20.12. um 21:36 Uhr (`filter_an`: 375), laut Erinnerung ca. 18,7 °C bei den Sollwert-Aufnahmen (378). Mit weiteren Punkten klären (mindestens 3 Punkte für eine lineare Skala).
 - **Filterwarnung (Abluftfilter wechseln):** Vermutlich an die **Adresse 0xBC** gebunden. In `filter_an` (Display zeigt Warnung, Stufe 1, Soll 19) erscheint 0xBC dreimal, einmal pro Polling-Zyklus, mit Daten `11111110111` (Bit 7 = 0). In **keiner** der 16 anderen Mitschnitte ohne Warnung kommt 0xBC vor; dort hat der Zyklus 25 Adressen, nicht 26. Hypothese: Bei aktiver Warnung kommt eine 26. Adresse in den Zyklus. **Bestätigung steht aus** (Gegenaufnahme `filter_aus` unter gleichen Bedingungen; ein einziger Mitschnitt mit Warnung).
 
 ## Noch offen
 
 (Details zum Anschluss: [connecting.md](connecting.md).)
 
-- Bedeutung der 11 Datenbits (Zahlenwert? Bitfeld? Prüfsumme?).
+- Bedeutung der 9 Datenbits der meisten Adressen (Zahlenwert? Bitfeld?). Prüfsumme: keine gefunden, nicht ausgeschlossen.
+- Ursache der 4 Frames mit Padding ≠ `11`.
 - Temperaturen (Ab‑/Zuluft, Außen) und Drehzahlen (Menü Z1/Z2 an der Fachmannebene, PIN nötig): welche Adressen?
-- Daten auf D0 in der Frame‑Hälfte 2.
 - Schreibrichtung: Kann man Stufe/Soll vom ESP aus **senden**? Dafür muss geklärt werden, wer den Takt (D0) treibt und wer D1. *Nicht untersucht*, Eingriff am Bus mit Vorsicht (12‑V‑Versorgung vom Gerät, Pegel 3,3 V).
+
+## Hypothesen (mittlere Konfidenz, nicht gesichert)
+
+- **D0-Bit = Richtungs-Flag:** gerade Adresse = Wert vom Gerät, ungerade = Vorgabe vom Bedienteil. Dafür spricht, dass `0xB7` (Sollwert) und `0xBD`/`0xB9` (Stufe) ungerade sind und `0xBC` (Filterwarnung, selbst noch Hypothese) gerade. Dazu passt ein Tri-State-Puffer (HEF40098) im Bedienteil. Das ist eine Deutung, kein Beleg; ein Gegenbeispiel wurde nicht gesucht.
+- **0xBA = Ablufttemperatur:** 375 ↔ 18,3 °C, Skala offen, erst 1 Punkt.
+- **0xBC = Filterwarnung** (siehe oben, ein Mitschnitt).
+
+Geplante Messungen: [experiments.md](experiments.md).

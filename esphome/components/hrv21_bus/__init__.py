@@ -3,7 +3,12 @@ import esphome.codegen as cg
 import esphome.config_validation as cv
 from esphome import pins
 from esphome.components import binary_sensor, sensor
-from esphome.const import CONF_ID, STATE_CLASS_MEASUREMENT
+from esphome.const import (
+    CONF_ID,
+    ENTITY_CATEGORY_DIAGNOSTIC,
+    STATE_CLASS_MEASUREMENT,
+    STATE_CLASS_TOTAL_INCREASING,
+)
 
 CODEOWNERS = []
 AUTO_LOAD = ["sensor", "binary_sensor"]
@@ -18,6 +23,9 @@ CONF_STAGE = "stage"
 CONF_SETPOINT = "setpoint"
 CONF_EXHAUST_RAW = "exhaust_raw"
 CONF_FILTER_WARNING = "filter_warning"
+CONF_VALIDATE_D0 = "validate_d0"
+CONF_FRAMES_REJECTED = "frames_rejected"
+CONF_PADDING_ANOMALIES = "padding_anomalies"
 
 CONFIG_SCHEMA = cv.Schema(
     {
@@ -25,6 +33,19 @@ CONFIG_SCHEMA = cv.Schema(
         cv.Required(CONF_D0_PIN): pins.internal_gpio_input_pin_schema,
         cv.Required(CONF_D1_PIN): pins.internal_gpio_input_pin_schema,
         cv.Optional(CONF_LOG_FRAMES, default=False): cv.boolean,
+        cv.Optional(CONF_VALIDATE_D0, default=True): cv.boolean,
+        cv.Optional(CONF_FRAMES_REJECTED): sensor.sensor_schema(
+            accuracy_decimals=0,
+            icon="mdi:alert-circle-outline",
+            state_class=STATE_CLASS_TOTAL_INCREASING,
+            entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
+        ),
+        cv.Optional(CONF_PADDING_ANOMALIES): sensor.sensor_schema(
+            accuracy_decimals=0,
+            icon="mdi:alert-outline",
+            state_class=STATE_CLASS_TOTAL_INCREASING,
+            entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
+        ),
         cv.Optional(CONF_STAGE): sensor.sensor_schema(
             accuracy_decimals=0, icon="mdi:fan", state_class=STATE_CLASS_MEASUREMENT
         ),
@@ -53,6 +74,11 @@ async def to_code(config):
     cg.add(var.set_d0_pin(d0))
     cg.add(var.set_d1_pin(d1))
     cg.add(var.set_log_frames(config[CONF_LOG_FRAMES]))
+    cg.add(var.set_validate_d0(config[CONF_VALIDATE_D0]))
+    if CONF_FRAMES_REJECTED in config:
+        cg.add(var.set_frames_rejected_sensor(await sensor.new_sensor(config[CONF_FRAMES_REJECTED])))
+    if CONF_PADDING_ANOMALIES in config:
+        cg.add(var.set_padding_anomalies_sensor(await sensor.new_sensor(config[CONF_PADDING_ANOMALIES])))
 
     if CONF_STAGE in config:
         cg.add(var.set_stage_sensor(await sensor.new_sensor(config[CONF_STAGE])))

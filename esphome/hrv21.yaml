@@ -39,7 +39,12 @@ external_components:
 hrv21_bus:
   d0_pin: GPIO18      # Rahmen/Takt (Klemme 3)
   d1_pin: GPIO19      # Daten (Klemme 4)
-  log_frames: true    # jeden Frame ins Log (Adresse + 11 Datenbits) – zum Sammeln von Daten
+  log_frames: true    # jeden Frame ins Log (Adresse + 9 Datenbits) – zum Sammeln von Daten
+  validate_d0: true   # Frame verwerfen, wenn das D0-Adressbit nicht zur Adresse passt (auf false setzen, falls gar nichts ankommt)
+  frames_rejected:
+    name: "HRV verworfene Frames"
+  padding_anomalies:
+    name: "HRV Padding-Abweichungen"
   stage:
     name: "HRV Lüftungsstufe"
   setpoint:

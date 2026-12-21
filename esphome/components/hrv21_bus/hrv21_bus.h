@@ -16,6 +16,9 @@ class Hrv21Bus : public Component {
   void set_d0_pin(InternalGPIOPin *pin) { this->d0_pin_ = pin; }
   void set_d1_pin(InternalGPIOPin *pin) { this->d1_pin_ = pin; }
   void set_log_frames(bool v) { this->log_frames_ = v; }
+  void set_validate_d0(bool v) { this->validate_d0_ = v; }
+  void set_frames_rejected_sensor(sensor::Sensor *s) { this->frames_rejected_s_ = s; }
+  void set_padding_anomalies_sensor(sensor::Sensor *s) { this->padding_anomalies_s_ = s; }
   void set_stage_sensor(sensor::Sensor *s) { this->stage_ = s; }
   void set_setpoint_sensor(sensor::Sensor *s) { this->setpoint_ = s; }
   void set_exhaust_raw_sensor(sensor::Sensor *s) { this->exhaust_raw_ = s; }
@@ -38,7 +41,10 @@ class Hrv21Bus : public Component {
   static constexpr uint32_t LOW_MIN_US = 5660;  // 8 U: Pause vor Frame-Start
   static constexpr uint32_t FRAME_END_US = 64000;  // 90 U nach Start fertig
   static constexpr uint8_t MAX_D1_EDGES = 160;
-  static constexpr uint8_t NBITS = 19;  // 8 Adresse + 11 Daten
+  static constexpr uint8_t NBITS = 19;  // 8 Adresse + 9 Daten + 2 Padding
+  static constexpr uint8_t MAX_D0_EDGES = 48;
+  static constexpr uint8_t D0_RUN_A = 20;  // High-Run, Index ab Frame-Start: 4 U (gerade) / 3 U (ungerade)
+  static constexpr uint8_t D0_RUN_B = 36;  // 2 U (gerade) / 3 U (ungerade)
 
   static void isr_d0_cb_(Hrv21Bus *self);
   static void isr_d1_cb_(Hrv21Bus *self);
@@ -54,13 +60,17 @@ class Hrv21Bus : public Component {
   void process_(const Edge &e);
   void start_frame_(uint32_t t);
   void finish_frame_();
-  void handle_frame_(uint8_t addr, uint16_t data);
+  void handle_frame_(uint8_t addr, uint16_t data9);
+  bool d0_matches_(uint8_t addr);
 
   InternalGPIOPin *d0_pin_{nullptr};
   InternalGPIOPin *d1_pin_{nullptr};
   ISRInternalGPIOPin isr_d0_pin_;
   ISRInternalGPIOPin isr_d1_pin_;
   bool log_frames_{false};
+  bool validate_d0_{true};
+  sensor::Sensor *frames_rejected_s_{nullptr};
+  sensor::Sensor *padding_anomalies_s_{nullptr};
 
   sensor::Sensor *stage_{nullptr};
   sensor::Sensor *setpoint_{nullptr};
@@ -82,6 +92,14 @@ class Hrv21Bus : public Component {
   uint8_t n_d1_{0};
   uint32_t d1_t_[MAX_D1_EDGES];
   uint8_t d1_lvl_[MAX_D1_EDGES];
+  uint8_t n_d0_{0};
+  uint32_t d0_t_[MAX_D0_EDGES];  // d0_t_[0] = Frame-Start (steigende Flanke), danach alle D0-Flanken
+
+  uint32_t frames_rejected_{0};
+  uint32_t padding_anomalies_{0};
+  uint32_t last_diag_ms_{0};
+  uint32_t diag_pub_rej_{0xFFFFFFFF};
+  uint32_t diag_pub_pad_{0xFFFFFFFF};
 
   // Werte
   uint32_t frames_{0};

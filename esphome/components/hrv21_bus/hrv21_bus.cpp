@@ -6,8 +6,9 @@ namespace hrv21_bus {
 static const char *const TAG = "hrv21_bus";
 
 // Lueftungsstufe aus Adresse 0xBD und 0xB9 (11 Datenbits), siehe docs/protocol.md
-static const uint16_t STAGE_BD[4] = {0b10111011011, 0b10111010111, 0b10111010011, 0b10111001111};
-static const uint16_t STAGE_B9[4] = {0b11111000111, 0b11110110111, 0b11110010111, 0b11101110111};
+// 9 Datenbits (die 11-Bit-Werte der Doku ohne die 2 Padding-Bits am Ende)
+static const uint16_t STAGE_BD[4] = {0b101110110, 0b101110101, 0b101110100, 0b101110011};
+static const uint16_t STAGE_B9[4] = {0b111110001, 0b111101101, 0b111100101, 0b111011101};
 
 void IRAM_ATTR Hrv21Bus::isr_d0_cb_(Hrv21Bus *self) { self->push_(0, self->isr_d0_pin_.digital_read()); }
 void IRAM_ATTR Hrv21Bus::isr_d1_cb_(Hrv21Bus *self) { self->push_(1, self->isr_d1_pin_.digital_read()); }
@@ -29,6 +30,9 @@ void Hrv21Bus::dump_config() {
   LOG_PIN("  D0 (Rahmen/Takt): ", this->d0_pin_);
   LOG_PIN("  D1 (Daten): ", this->d1_pin_);
   ESP_LOGCONFIG(TAG, "  Frames loggen: %s", this->log_frames_ ? "ja" : "nein");
+  ESP_LOGCONFIG(TAG, "  D0-Adressbit pruefen: %s", this->validate_d0_ ? "ja" : "nein");
+  LOG_SENSOR("  ", "Verworfene Frames", this->frames_rejected_s_);
+  LOG_SENSOR("  ", "Padding-Abweichungen", this->padding_anomalies_s_);
   LOG_SENSOR("  ", "Stufe", this->stage_);
   LOG_SENSOR("  ", "Sollwert", this->setpoint_);
   LOG_SENSOR("  ", "Abluft roh", this->exhaust_raw_);
@@ -54,6 +58,19 @@ void Hrv21Bus::loop() {
   if (this->frame_active_ && (int32_t) (micros() - this->frame_t0_) > (int32_t) FRAME_END_US) {
     this->finish_frame_();
   }
+  // Diagnosezaehler hoechstens alle 30 s und nur bei Aenderung veroeffentlichen
+  uint32_t now_d = millis();
+  if (now_d - this->last_diag_ms_ > 30000) {
+    this->last_diag_ms_ = now_d;
+    if (this->frames_rejected_s_ != nullptr && this->diag_pub_rej_ != this->frames_rejected_) {
+      this->diag_pub_rej_ = this->frames_rejected_;
+      this->frames_rejected_s_->publish_state(this->frames_rejected_);
+    }
+    if (this->padding_anomalies_s_ != nullptr && this->diag_pub_pad_ != this->padding_anomalies_) {
+      this->diag_pub_pad_ = this->padding_anomalies_;
+      this->padding_anomalies_s_->publish_state(this->padding_anomalies_);
+    }
+  }
   // Filterwarnung zuruecknehmen: 0xBC kam seit mehr als einem Polling-Zyklus nicht mehr
   uint32_t now = millis();
   if (this->filter_warning_ != nullptr && this->filter_state_ != 0 && this->frames_ > 0 &&
@@ -66,6 +83,8 @@ void Hrv21Bus::loop() {
 
 void Hrv21Bus::process_(const Edge &e) {
   if (e.pin == 0) {
+    if (this->frame_active_ && this->n_d0_ < MAX_D0_EDGES)
+      this->d0_t_[this->n_d0_++] = e.t;
     if (!e.level) {
       this->d0_fall_t_ = e.t;
       this->d0_low_ = true;
@@ -91,6 +110,8 @@ void Hrv21Bus::start_frame_(uint32_t t) {
   this->frame_active_ = true;
   this->frame_t0_ = t;
   this->n_d1_ = 0;
+  this->d0_t_[0] = t;
+  this->n_d0_ = 1;
   this->d1_start_ = this->d1_level_;
 }
 
@@ -110,10 +131,33 @@ void Hrv21Bus::finish_frame_() {
     }
     bits = (bits << 1) | (lv ? 1u : 0u);
   }
-  this->handle_frame_((bits >> 11) & 0xFF, bits & 0x7FF);
+  uint8_t addr = (bits >> 11) & 0xFF;
+  uint8_t pad = bits & 0x3;
+  uint16_t data9 = (bits >> 2) & 0x1FF;
+  if (this->validate_d0_ && !this->d0_matches_(addr)) {
+    this->frames_rejected_++;
+    if (this->log_frames_)
+      ESP_LOGW(TAG, "frame VERWORFEN (D0-Adressbit passt nicht) addr=0x%02X data=0x%03X pad=%u", addr, data9, pad);
+    return;
+  }
+  if (pad != 0x3)
+    this->padding_anomalies_++;
+  this->handle_frame_(addr, data9);
 }
 
-void Hrv21Bus::handle_frame_(uint8_t addr, uint16_t data) {
+// Das niedrigste Adressbit steckt auch in zwei D0-High-Pulsbreiten (Messung, siehe docs/protocol.md):
+// Run 20: 4 U bei gerader / 3 U bei ungerader Adresse; Run 36: 2 U gerade / 3 U ungerade.
+bool Hrv21Bus::d0_matches_(uint8_t addr) {
+  if (this->n_d0_ <= D0_RUN_B + 1)
+    return false;  // Frame unvollstaendig
+  auto width_u = [&](uint8_t run) -> int {
+    return (int) ((this->d0_t_[run + 1] - this->d0_t_[run]) / UNIT_US + 0.5f);
+  };
+  bool odd = (addr & 1) != 0;
+  return width_u(D0_RUN_A) == (odd ? 3 : 4) && width_u(D0_RUN_B) == (odd ? 3 : 2);
+}
+
+void Hrv21Bus::handle_frame_(uint8_t addr, uint16_t data) {  // data = 9 Datenbits
   uint32_t now = millis();
   if (this->frames_ == 0)
     this->first_frame_ms_ = now;
@@ -121,16 +165,16 @@ void Hrv21Bus::handle_frame_(uint8_t addr, uint16_t data) {
   this->last_frame_ms_ = now;
 
   if (this->log_frames_) {
-    char b[12];
-    for (int i = 0; i < 11; i++)
-      b[i] = (data & (1u << (10 - i))) ? '1' : '0';
-    b[11] = 0;
-    ESP_LOGI(TAG, "frame addr=0x%02X data=%s", addr, b);
+    char b[10];
+    for (int i = 0; i < 9; i++)
+      b[i] = (data & (1u << (8 - i))) ? '1' : '0';
+    b[9] = 0;
+    ESP_LOGI(TAG, "frame addr=0x%02X data9=%s", addr, b);
   }
 
   switch (addr) {
     case 0xB7: {  // Sollwert: erste 8 Datenbits = 305 - 5*T
-      int byte = data >> 3;
+      int byte = data >> 1;  // erste 8 der 9 Datenbits
       int diff = 305 - byte;
       if (diff % 5 == 0) {
         int t = diff / 5;
@@ -156,7 +200,7 @@ void Hrv21Bus::handle_frame_(uint8_t addr, uint16_t data) {
       break;
     }
     case 0xBA: {  // Kandidat Ablufttemperatur: erste 9 Datenbits, Skala offen
-      float raw = (float) (data >> 2);
+      float raw = (float) data;  // alle 9 Datenbits
       if (this->exhaust_raw_ != nullptr && this->last_exhaust_ != raw) {
         this->last_exhaust_ = raw;
         this->exhaust_raw_->publish_state(raw);
