@@ -22,6 +22,14 @@ Schritte: `ruhe`, `soll_plus`/`soll_zurueck` (Sollwert +1/-1, bekannte Kontrolle
 
 **Nichts aendern**, besonders nicht in P9 bis P14 (Konfiguration der Anlage). Im Automatikbetrieb nicht die Lueftertaste druecken. Betriebsart Sommer/Sommer Abluft (P2) ist bewusst **nicht** im Ablauf, weil das Einstellungen speichert.
 
+Nur bestimmte Schritte (`ruhe` ist immer dabei):
+
+```
+python3 -I tools/hrv_session.py --only untaetig,heizleistung,auto,manuell,aus,an
+```
+
+Schrittnamen: `ruhe`, `untaetig` (2 min nichts druecken), `soll_plus`, `soll_zurueck`, `stufe2`, `stufe1`, `heizleistung`, `menue`, `fachmann`, `z1`, `z2`, `z3`, `start`, `auto`, `manuell`, `aus`, `an`.
+
 ## Auswertung
 
 ```

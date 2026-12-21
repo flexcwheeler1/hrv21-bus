@@ -29,6 +29,8 @@ INTERESTING = re.compile(r'VERWORFEN|unbekannte|unbekannter|Pufferueberlauf|uner
 STEPS = [
     ('ruhe', 'Startseite, NICHTS druecken. Danach lesen: Ablufttemperatur, Bypassstellung, Uhrzeit.',
      'Abluft-Temperatur, Bypass, Uhrzeit (z. B. "18.3 zu 21:44"), oder ENTER', 1.3, False, False),
+    ('untaetig', 'Startseite, ZWEI MINUTEN lang NICHTS druecken (Bedienteil im Ruhezustand beobachten).',
+     'Ist die Display-Beleuchtung ausgegangen? (j/n)', 8.0, False, False),
     ('soll_plus', 'Auf der Startseite die Taste "+" EINMAL druecken (Zuluft-Sollwert +1 Grad).',
      'Angezeigter Sollwert (z. B. 20)', 1.0, False, False),
     ('soll_zurueck', 'Taste "-" EINMAL druecken (Sollwert wieder wie vorher).',
@@ -162,6 +164,7 @@ def show_changes(ses, ref_step, step, settle):
 async def guided(ses, hold, settle, stop):
     done, ref_step = [], None
     total = len(STEPS)
+    print('%d Schritte: %s' % (total, ', '.join(x[0] for x in STEPS)))
     for i, (name, instr, ask, factor, repeat, optional) in enumerate(STEPS, 1):
         n = 0
         while True:
@@ -211,6 +214,7 @@ async def main():
     ap.add_argument('--hold', type=float, default=15.0, help='Sekunden Aufzeichnung je Schritt (Standard 15)')
     ap.add_argument('--settle', type=float, default=3.0, help='Sekunden nach Schrittbeginn fuer die Vorschau ignorieren')
     ap.add_argument('--out', default=os.environ.get('HRV_OUT', 'captures'))
+    ap.add_argument('--only', help='nur diese Schritte, kommagetrennt (ruhe ist immer dabei), z. B. untaetig,heizleistung,auto,manuell,aus,an')
     ap.add_argument('--replay', help='.sr-Mitschnitt statt ESP abspielen (Test)')
     ap.add_argument('--speed', type=float, default=1.0, help='Abspielgeschwindigkeit fuer --replay')
     o = ap.parse_args()
@@ -232,6 +236,12 @@ async def main():
     if not ses.frames:
         print('WARNUNG: noch keine Frames empfangen. Ist log_frames: true gesetzt und der Bus angeschlossen?')
     try:
+        if o.only:
+            want = set(o.only.split(',')) | {'ruhe'}
+            unknown = want - {x[0] for x in STEPS}
+            if unknown:
+                sys.exit('Unbekannte Schritte: %s. Moeglich: %s' % (', '.join(sorted(unknown)), ', '.join(x[0] for x in STEPS)))
+            STEPS[:] = [x for x in STEPS if x[0] in want]
         done = await guided(ses, o.hold, o.settle, None)
     finally:
         if task:
