@@ -25,7 +25,7 @@ Zeigt, ob Frameaufbau (Padding-Bits `11`) und die D0-Regel auch bei deinem Gerä
 
 ## Was ich zu jedem Mitschnitt brauche (Issue „Neuer Mitschnitt“)
 
-- Gerät: HRV21 V2 / HRV31 / HRV41 / andere (Junkers o. ä.), **genaue Typbezeichnung vom Typenschild**, Baujahr, Softwarestand, falls bekannt
+- Gerät: HRV21 / HRV31 / HRV41 / Junkers Aerastar Comfort (LP 250 o. ä.) / andere, **genaue Typbezeichnung vom Typenschild**, Baujahr, Softwarestand, falls bekannt
 - Welche Taste / welche Einstellung wurde geändert, **von was auf was**, ungefähre Zeit
 - Angezeigte Werte im Display (Soll- und Ablufttemperatur, Uhrzeit, Bypass, Betriebsart)
 - Besonderheiten (Heizregister, Erdwärmetauscher, Filterwarnung)

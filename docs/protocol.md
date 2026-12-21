@@ -2,6 +2,8 @@
 
 *Nicht mit Buderus/Bosch/Junkers verbunden. Hobbyprojekt, keine Gewähr.*
 
+Gemessen an einer **Buderus Logavent HRV21**. HRV21/31/41 haben eine gemeinsame Anleitung, und die Junkers **Aerastar Comfort LP 250** wird mit der HRV31 in einer gemeinsamen Zulassung geführt; die Doku gilt deshalb **vermutlich** auch dort, **nicht gemessen**.
+
 Stand: 2026-12-21. **Alles hier ist aus Mitschnitten abgeleitet, nicht aus Herstellerdoku.** Sicher / vermutet ist jeweils markiert.
 
 ## Physik

@@ -1,10 +1,15 @@
 # hrv21-bus
 
-Reverse Engineering des Bedienteil-Busses von Lüftungsgeräten **Buderus Logavent HRV21** – mit dem Ziel, Werte in **Home Assistant / ESPHome** zu bekommen.
+Reverse Engineering des Bedienteil-(Fernbedienungs-)Busses der Lüftungsgeräte **Buderus Logavent HRV21 / HRV31 / HRV41** und **Junkers Aerastar Comfort** – mit dem Ziel, Werte in **Home Assistant / ESPHome** zu bekommen.
 
-> **Getestet nur an einer HRV21.** Die Anleitung (6 720 649 004) gilt auch für die Varianten **V2, HRV31 und HRV41**. Ob diese Geräte dieselbe Bedienteil-Elektronik und dasselbe Protokoll nutzen, ist **unbekannt**. Besitzer dieser Modelle: Mitschnitte sind willkommen (siehe [CONTRIBUTING.md](CONTRIBUTING.md)).
+## Betroffene Geräte (Stichworte: HRV21, HRV31, HRV41, Aerastar Comfort, Junkers, Buderus, Logavent)
 
-*English in short: community reverse-engineering of the two-wire remote-control bus of the Buderus Logavent HRV21 heat-recovery ventilation unit (tested on one HRV21 only; HRV31/HRV41/V2 share the manual, but it is unknown whether they share the protocol). Frame format, fan-stage and setpoint decoding are known; temperatures, checksum (none found so far) and sending are open. Captures and decoder included, contributions of logic-analyzer captures welcome.*
+- **Buderus Logavent HRV21, HRV31, HRV41** (auch V2): Die drei haben eine **gemeinsame Bedienungsanleitung** (6 720 649 004). Die Doku hier gilt deshalb **vermutlich** für alle drei.
+- **Junkers AERASTAR COMFORT LP 250**: wird zusammen mit der Buderus Logavent HRV 31 in einer gemeinsamen Zulassung geführt ([DIBt Z-51.3-241](https://www.dibt.de/pdf_storage/2011/Z-51.3-241%281.51.3-28!07%29.pdf), Fassung 2011) – also vermutlich dasselbe Gerät mit anderem Namensschild.
+- **Gemessen ist nur eine HRV21.** Ob HRV31, HRV41 und Aerastar Comfort dasselbe Bedienteil-Protokoll sprechen, ist **nicht gemessen**. Besitzer dieser Geräte: Mitschnitte sind willkommen (siehe [CONTRIBUTING.md](CONTRIBUTING.md)); `python3 -I tools/hrv_decode.py check mitschnitt.sr` zeigt in Sekunden, ob Frameaufbau und Padding passen.
+- Das Bedienteil heißt auch **Fernbedienung / Bedieneinheit** (Klemme X1 am Steuergerät).
+
+*English in short: community reverse-engineering of the two-wire remote-control bus of the Buderus Logavent HRV21 / HRV31 / HRV41 and Junkers Aerastar Comfort (LP 250) heat-recovery ventilation units (tested on one HRV21 only; the three HRV models share one manual and the HRV31 shares an approval with the Aerastar Comfort LP 250, but the protocol was not measured on them). Frame format, fan-stage and setpoint decoding are known; temperatures, checksum (none found so far) and sending are open. Captures and decoder included, contributions of logic-analyzer captures welcome.*
 
 > **Nicht verbunden mit Buderus, Bosch oder Junkers.** Alle Namen und Marken gehören ihren Inhabern. Dies ist ein privates Hobbyprojekt; der Hersteller hat kein Protokoll veröffentlicht.
 
