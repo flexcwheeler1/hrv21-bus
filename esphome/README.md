@@ -15,6 +15,18 @@ Liest den Bedienteil-Bus der Buderus Logavent HRV21 mit einem ESP32 mit und lief
 
 Mit `log_frames: true` wird **jeder Frame** (Adresse + 9 Datenbits, Padding ignoriert) ins Log geschrieben, im selben Format wie `tools/hrv_decode.py frames`. Das ist gedacht, um weitere Adressen zuzuordnen.
 
+## Rohwert-Sensoren und Umrechnung (`raw`)
+
+Mit `raw:` legst du beliebige Adressen als Sensoren an (9-Bit-Rohwert, nur bei Änderung veröffentlicht). Die Umrechnung steht **in der YAML** (`filters`), nicht im Code, und lässt sich ohne Neubau der Komponente anpassen. In `hrv21.yaml` sind drei Schätzungen vorbelegt:
+
+| Sensor | Rechnung | Grundlage |
+|---|---|---|
+| Abluft (Schätzung) | `(0xBA − 192) · 0,1` °C | 375 ↔ 18,3 °C (Display), Skala 0,1 K je Schritt **angenommen** |
+| Abluft-Drehzahl (Schätzung) | `0xB2 · 4,2` U/min | ein Wertepaar (≈ 460 ↔ 1945 U/min) |
+| Zuluft-Drehzahl (Schätzung) | `0xB6 · 4,4` U/min (Median gegen Ausreißer) | ein Wertepaar (≈ 355 ↔ 1580 U/min) |
+
+Das sind **Schätzungen aus je einem Messpunkt**, keine gesicherten Messwerte (Details und Gründe in [../docs/protocol.md](../docs/protocol.md)). Die Rohwerte der Adressen `0xAB`, `0xAF`, `0xA2`, `0xBB`, `0xBE` sind nur zum Zuordnen gedacht (Verlauf im HA-Recorder mit der Außentemperatur vergleichen).
+
 ## Diagnose (alles optional, bewusst wenige Entitäten)
 
 | Option | Inhalt |

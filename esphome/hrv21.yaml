@@ -53,3 +53,38 @@ hrv21_bus:
     name: "HRV Abluft roh (Kandidat)"
   filter_warning:
     name: "HRV Zustand 0xBC (nicht Filterwarnung)"
+  # Rohwerte (9 Bit) einzelner Adressen, UMGERECHNET ueber "filters" (hier anpassbar, ohne neu zu bauen).
+  # Die Umrechnungen sind SCHAETZUNGEN aus je einem Messpunkt, keine gesicherten Messwerte
+  # (siehe docs/protocol.md). Zum Nachkalibrieren: Anzeige am Geraet (Startseite, Z1, Z2) mit dem Verlauf
+  # in HA vergleichen und multiply/offset anpassen.
+  raw:
+    - address: 0xBA        # Kandidat Ablufttemperatur: Annahme 0,1 K je Schritt, Offset aus 375 = 18,3 Grad
+      name: "HRV Abluft (Schaetzung)"
+      unit_of_measurement: "°C"
+      device_class: temperature
+      accuracy_decimals: 1
+      filters:
+        - offset: -192.0
+        - multiply: 0.1
+        - throttle_average: 60s
+    - address: 0xB2        # Kandidat Drehzahl Abluft: ca. 4,2 U/min je Schritt (1945 U/min bei Wert 460)
+      name: "HRV Abluft-Drehzahl (Schaetzung)"
+      unit_of_measurement: "U/min"
+      icon: "mdi:fan"
+      filters:
+        - median: { window_size: 5, send_every: 5 }
+        - multiply: 4.2
+    - address: 0xB6        # Kandidat Drehzahl Zuluft: ca. 4,4 U/min je Schritt, mit Ausreissern (Median)
+      name: "HRV Zuluft-Drehzahl (Schaetzung)"
+      unit_of_measurement: "U/min"
+      icon: "mdi:fan"
+      filters:
+        - median: { window_size: 5, send_every: 5 }
+        - multiply: 4.4
+    # Suche nach den uebrigen Temperaturen (Aussen, Zuluft, Fortluft): Rohwerte, mit dem Aussentemperatur-Verlauf
+    # aus HA vergleichen. Entitaeten bei Bedarf in HA deaktivieren.
+    - { address: 0xAB, name: "HRV Reg AB (roh)", filters: [ { throttle: 30s } ] }
+    - { address: 0xAF, name: "HRV Reg AF (roh)", filters: [ { throttle: 30s } ] }
+    - { address: 0xA2, name: "HRV Reg A2 (roh)", filters: [ { throttle: 30s } ] }
+    - { address: 0xBB, name: "HRV Reg BB (roh)", filters: [ { throttle: 30s } ] }
+    - { address: 0xBE, name: "HRV Reg BE (roh)", filters: [ { throttle: 30s } ] }

@@ -63,6 +63,10 @@ void Hrv21Bus::dump_config() {
   LOG_SENSOR("  ", "Sollwert", this->setpoint_);
   LOG_SENSOR("  ", "Abluft roh", this->exhaust_raw_);
   LOG_BINARY_SENSOR("  ", "Filterwarnung", this->filter_warning_);
+  for (auto &r : this->raw_) {
+    ESP_LOGCONFIG(TAG, "  Rohwert Adresse 0x%02X", r.addr);
+    LOG_SENSOR("    ", "Sensor", r.sensor);
+  }
 }
 
 void Hrv21Bus::on_overflow_() {
@@ -244,6 +248,14 @@ void Hrv21Bus::handle_frame_(uint8_t addr, uint16_t data) {  // data = 9 Datenbi
       b[i] = (data & (1u << (8 - i))) ? '1' : '0';
     b[9] = 0;
     ESP_LOGI(TAG, "frame addr=0x%02X data9=%s", addr, b);
+  }
+
+  // Rohwerte beliebiger Adressen: nur bei Aenderung veroeffentlichen
+  for (auto &r : this->raw_) {
+    if (r.addr == addr && r.last != (float) data) {
+      r.last = (float) data;
+      r.sensor->publish_state((float) data);
+    }
   }
 
   switch (addr) {

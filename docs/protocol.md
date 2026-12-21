@@ -108,6 +108,10 @@ Frames stammen vom ESP (D0-Adressbit geprüft, ohne Padding). Einzelne Lesefehle
 - Viele Register liegen konstant bei Werten nahe 511 (`0xA0`, `0xA4`, `0xA7`, `0xAE`, `0xB1`, `0xB0` = 505, `0xB4` = 504, `0xA9`/`0xAD` = 506): vermutlich ungenutzte oder neutrale Felder, **keine Deutung**.
 - Nicht zugeordnet blieben die Anzeigen „Intensivlüftung 59 m“, Volumenströme L1–L4 (70/90/130/170 m³/h), Abluftverhältnis 0 %, Datum/Uhrzeit: In keinem Register ist ein dazu passender, sich ändernder Wert erkennbar. `0xB8` = 388 und `0xB7` (Sollwert) sind konstant.
 
+## Umrechnung in der ESPHome-Beispiel-YAML (Schätzungen)
+
+`esphome/hrv21.yaml` rechnet über `filters` um: Abluft `(0xBA − 192) · 0,1` °C, Drehzahlen `0xB2 · 4,2` und `0xB6 · 4,4` U/min. Beides sind **Schätzungen aus je einem Punkt**; sie sollen mit mehr Messpunkten (Display auf Zehntelgrad, Z1) nachkalibriert werden.
+
 ## Hypothesen (mittlere Konfidenz, nicht gesichert)
 
 - **D0-Bit = Richtungs-Flag:** gerade Adresse = Wert vom Gerät, ungerade = Vorgabe vom Bedienteil. Dafür spricht, dass `0xB7` (Sollwert) und `0xBD`/`0xB9` (Stufe) ungerade sind. Ob das für alle ungeraden Adressen gilt, ist nicht geprüft. Dazu passt ein Tri-State-Puffer (HEF40098) im Bedienteil. Das ist eine Deutung, kein Beleg; ein Gegenbeispiel wurde nicht gesucht.

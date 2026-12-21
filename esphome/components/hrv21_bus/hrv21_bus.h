@@ -1,5 +1,6 @@
 #pragma once
 
+#include <vector>
 #include "esphome/core/component.h"
 #include "esphome/core/hal.h"
 #include "esphome/core/log.h"
@@ -16,6 +17,7 @@ class Hrv21Bus : public Component {
  public:
   void set_d0_pin(InternalGPIOPin *pin) { this->d0_pin_ = pin; }
   void set_d1_pin(InternalGPIOPin *pin) { this->d1_pin_ = pin; }
+  void add_raw_sensor(uint8_t addr, sensor::Sensor *s) { this->raw_.push_back({addr, s, -1.0f}); }
   void set_log_frames(bool v) { this->log_frames_ = v; }
   void set_validate_d0(bool v) { this->validate_d0_ = v; }
   void set_bus_timeout_ms(uint32_t v) { this->bus_timeout_ms_ = v; }
@@ -71,6 +73,13 @@ class Hrv21Bus : public Component {
   bool first_seen_(uint32_t *set, uint8_t *n, uint32_t key);
   void publish_diag_(uint32_t now);
   bool d0_matches_(uint8_t addr);
+
+  struct RawEntry {
+    uint8_t addr;
+    sensor::Sensor *sensor;
+    float last;  // zuletzt veroeffentlichter Wert (-1 = noch keiner)
+  };
+  std::vector<RawEntry> raw_;
 
   InternalGPIOPin *d0_pin_{nullptr};
   InternalGPIOPin *d1_pin_{nullptr};

@@ -25,6 +25,8 @@ CONF_SETPOINT = "setpoint"
 CONF_EXHAUST_RAW = "exhaust_raw"
 CONF_FILTER_WARNING = "filter_warning"
 CONF_VALIDATE_D0 = "validate_d0"
+CONF_RAW = "raw"
+CONF_ADDRESS = "address"
 CONF_DIAGNOSTICS = "diagnostics"
 CONF_BUS_ACTIVE = "bus_active"
 CONF_BUS_TIMEOUT = "bus_timeout"
@@ -58,6 +60,13 @@ CONFIG_SCHEMA = cv.Schema(
             icon="mdi:alert-outline",
             state_class=STATE_CLASS_TOTAL_INCREASING,
             entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
+        ),
+        # Rohwerte (9 Bit) beliebiger Adressen als Sensoren, zum Zuordnen ueber Verlaeufe in HA.
+        # Tipp: mit "filters: - throttle: 10s" die Datenmenge begrenzen.
+        cv.Optional(CONF_RAW): cv.ensure_list(
+            sensor.sensor_schema(accuracy_decimals=0, state_class=STATE_CLASS_MEASUREMENT).extend(
+                {cv.Required(CONF_ADDRESS): cv.hex_uint8_t}
+            )
         ),
         cv.Optional(CONF_STAGE): sensor.sensor_schema(
             accuracy_decimals=0, icon="mdi:fan", state_class=STATE_CLASS_MEASUREMENT
@@ -98,6 +107,8 @@ async def to_code(config):
     if CONF_PADDING_ANOMALIES in config:
         cg.add(var.set_padding_anomalies_sensor(await sensor.new_sensor(config[CONF_PADDING_ANOMALIES])))
 
+    for conf in config.get(CONF_RAW, []):
+        cg.add(var.add_raw_sensor(conf[CONF_ADDRESS], await sensor.new_sensor(conf)))
     if CONF_STAGE in config:
         cg.add(var.set_stage_sensor(await sensor.new_sensor(config[CONF_STAGE])))
     if CONF_SETPOINT in config:
