@@ -24,27 +24,44 @@ FRAME11 = re.compile(r'frame addr=0x([0-9A-Fa-f]{2}) data=([01]{11})')   # aelte
 INTERESTING = re.compile(r'VERWORFEN|unbekannte|unbekannter|Pufferueberlauf|unerwarteten|Diagnose')
 
 # (name, Anweisung, Eingabefrage oder None, Haltezeit-Faktor, wiederholbar, optional)
+# Bedienung laut Anleitung 6 720 649 004: in Menues blaettert man mit + / -; "menu" oeffnet eine Seite zum
+# Bearbeiten, das ZWEITE "menu" SPEICHERT. Auf Seiten daher nie "menu" druecken.
 STEPS = [
-    ('ruhe', 'Startseite, NICHTS druecken. Danach: angezeigte Temperatur (z. B. "Winter 18.3") merken.',
-     'Angezeigte Temperatur (z. B. 18.3), oder ENTER', 1.3, False, False),
+    ('ruhe', 'Startseite, NICHTS druecken. Danach lesen: Ablufttemperatur, Bypassstellung, Uhrzeit.',
+     'Abluft-Temperatur, Bypass, Uhrzeit (z. B. "18.3 zu 21:44"), oder ENTER', 1.3, False, False),
+    ('soll_plus', 'Auf der Startseite die Taste "+" EINMAL druecken (Zuluft-Sollwert +1 Grad).',
+     'Angezeigter Sollwert (z. B. 20)', 1.0, False, False),
+    ('soll_zurueck', 'Taste "-" EINMAL druecken (Sollwert wieder wie vorher).',
+     'Angezeigter Sollwert (z. B. 19)', 1.0, False, False),
     ('stufe2', 'Lueftertaste EINMAL druecken (Stufe 2).', None, 1.0, False, False),
     ('stufe1', 'Lueftertaste noch DREIMAL druecken (3, 4, dann wieder Stufe 1).', None, 1.0, False, False),
-    ('menue', 'Taste "menu" EINMAL druecken = naechste Seite. NUR ANSEHEN, nichts aendern.',
-     'Seitenname und Zahlen kurz (z. B. "P3 22:15"), oder ENTER', 0.6, True, False),
-    ('fachmann', 'Fachmannebene: "menu" zweimal, PIN 2287 (+ Ziffer einstellen, menu = naechste Ziffer), '
-                 'menu. NUR ANSEHEN, nichts aendern; Werte in P9 bis P14 nicht veraendern.',
-     'Seite (z. B. P9), oder ENTER', 0.6, True, False),
-    ('z1', 'Anzeige Z1 (Drehzahlen) oeffnen (mit menu weiterblaettern).',
+    ('heizleistung', 'Taste "menu" EINMAL druecken: Seite "aktuell eingesparte Heizleistung".',
+     'Angezeigter Wert', 1.0, False, False),
+    ('menue', 'Mit "+" zur NAECHSTEN Seite (P1, P2, ...). NUR ANSEHEN: auf Seiten KEIN "menu" druecken '
+              '(oeffnet das Bearbeiten, das zweite "menu" speichert).',
+     'Seite und Zahlen kurz (z. B. "P3 22:15"), oder ENTER', 0.6, True, False),
+    ('fachmann', 'Fachmannebene: auf P7 "menu", PIN 2287 (+ = Ziffer einstellen, menu = naechste Ziffer), '
+                 'am Ende menu. Dann nur mit "+" blaettern (P9 ... P13). KEIN "menu" auf den Seiten, '
+                 'in P9 bis P14 nichts aendern.',
+     'Seite (z. B. P11) und Zahlen, oder ENTER', 0.6, True, False),
+    ('z1', 'Weiter mit "+" bis Anzeige Z1 (Drehzahlen).',
      'Zahlen Z1 (z. B. 1450 1380)', 1.0, False, False),
-    ('z2', 'Anzeige Z2 (Temperaturen) oeffnen.',
-     'Zahlen Z2 (Aussen Zuluft Abluft, z. B. 5.2 18.0 21.5)', 1.0, False, False),
-    ('z3', 'Anzeige Z3 (Temperaturen) oeffnen.',
+    ('z2', 'Weiter mit "+": Anzeige Z2 (Temperaturen Frischluft/Abluft/Zuluft).',
+     'Zahlen Z2 (z. B. 5.2 18.0 21.5)', 1.0, False, False),
+    ('z3', 'Weiter mit "+": Anzeige Z3 (Temperaturen Aussen/Nachheizung).',
      'Zahlen Z3', 1.0, False, False),
-    ('auto', 'Zurueck zur Startseite, dann Taste "auto/man" EINMAL druecken (wechselt die Betriebsart). '
+    ('start', 'Zurueck zur Startseite (wie gewoehnt; P14 Filterabgleich NICHT oeffnen/bestaetigen).',
+     None, 0.6, False, False),
+    ('auto', 'Taste "auto/man" EINMAL druecken (wechselt die Betriebsart). '
              'Im Automatikbetrieb NICHT die Lueftertaste druecken (loest Intensivlueftung aus).',
      'Angezeigte Betriebsart, oder ENTER', 1.0, False, True),
     ('manuell', 'Taste "auto/man" noch EINMAL druecken (zurueck auf Manuell).',
      'Angezeigte Betriebsart, oder ENTER', 1.0, False, True),
+    ('aus', 'ZULETZT: Taste "ein/aus" druecken (Anlage aus, gruene LED erlischt). Die Filterwarnung kann '
+            'dabei verschwinden; das ist ein Test fuer 0xBC.',
+     'Anzeige/rote LED nach dem Ausschalten', 1.0, False, True),
+    ('an', 'Taste "ein/aus" noch einmal druecken (Anlage wieder an), ENTER erst, wenn die Anzeige wieder normal ist.',
+     'Filterwarnung noch da? (j/n)', 1.3, False, True),
 ]
 
 

@@ -16,9 +16,11 @@ python3 -I tools/hrv_session.py
 
 Je Schritt steht da, was am Bedienteil zu tun ist. Wenn die Anzeige steht: **ENTER**. Dann zeichnet das Skript 15 s auf (Menueseiten kuerzer). Zahlen tippst du nur dort ein, wo danach gefragt wird (z. B. die Temperaturen von Z2). Nach jedem Schritt zeigt es sofort, welche Adressen sich gegenueber „ruhe“ geaendert haben.
 
-Schritte: `ruhe`, `stufe2`, `stufe1`, `menue_N` (alle Menueseiten, du blaetterst mit `menu`), `fachmann_N` (PIN 2287, nur ansehen), `z1` (Drehzahlen), `z2`/`z3` (Temperaturen), optional `auto` und `manuell`. Gesamtdauer etwa 6 bis 8 Minuten.
+Schritte: `ruhe`, `soll_plus`/`soll_zurueck` (Sollwert +1/-1, bekannte Kontrolle der ganzen Kette), `stufe2`, `stufe1`, `heizleistung` (Seite „aktuell eingesparte Heizleistung“), `menue_N` (Seiten P1 ... mit `+` blaettern), `fachmann_N` (PIN 2287, nur ansehen), `z1` (Drehzahlen), `z2`/`z3` (Temperaturen), `start`, optional `auto`/`manuell` und ganz am Ende `aus`/`an` (Ein/Aus-Taste; die Filterwarnung kann dabei verschwinden, das ist ein Test fuer 0xBC). Gesamtdauer etwa 8 bis 10 Minuten.
 
-**Nichts aendern**, besonders nicht in P9 bis P14 (Konfiguration der Anlage). Im Automatikbetrieb nicht die Lueftertaste druecken.
+**Bedienung laut Anleitung:** In den Menues blaettert man mit `+` und `-`. `menu` oeffnet eine Seite zum Bearbeiten, das **zweite** `menu` **speichert**. Auf den Seiten daher nie `menu` druecken. Nicht anfassen: P14 Filterabgleich (Kalibrierung des Filterwechsel-Sollwerts).
+
+**Nichts aendern**, besonders nicht in P9 bis P14 (Konfiguration der Anlage). Im Automatikbetrieb nicht die Lueftertaste druecken. Betriebsart Sommer/Sommer Abluft (P2) ist bewusst **nicht** im Ablauf, weil das Einstellungen speichert.
 
 ## Auswertung
 
