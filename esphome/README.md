@@ -11,7 +11,7 @@ Liest den Bedienteil-Bus der Buderus Logavent HRV21 mit einem ESP32 mit und lief
 | `stage` (Lüftungsstufe 1–4) | Adressen 0xBD / 0xB9 | gesichert (Mitschnitte) |
 | `setpoint` (Zuluft-Soll, °C) | Adresse 0xB7 | gesichert (Mitschnitte) |
 | `exhaust_raw` (Rohwert, 9 Bit) | Adresse 0xBA | Kandidat Ablufttemperatur. **Nur Rohwert**, keine Umrechnung, keine Einheit |
-| `filter_warning` | Adresse 0xBC im Zyklus **und** Datenbits wie beobachtet (`11111110111`) | Hypothese, ein Mitschnitt. 0xBC mit anderen Datenbits wird nicht als Warnung gewertet, nur gezählt |
+| `filter_warning` (**nicht zuverlässig**, siehe unten) | Adresse 0xBC im Zyklus **und** Datenbits wie beobachtet (`11111110111`) | **Widerlegt als Filterwarnung:** 0xBC kommt und geht in Blöcken, auch bei dauerhaft aktiver Warnung (Sitzung 2026-12-21). Der Sensor zeigt nur, ob 0xBC gerade im Zyklus ist. Nicht für Automationen nutzen. |
 
 Mit `log_frames: true` wird **jeder Frame** (Adresse + 9 Datenbits, Padding ignoriert) ins Log geschrieben, im selben Format wie `tools/hrv_decode.py frames`. Das ist gedacht, um weitere Adressen zuzuordnen.
 

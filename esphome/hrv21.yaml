@@ -52,4 +52,4 @@ hrv21_bus:
   exhaust_raw:
     name: "HRV Abluft roh (Kandidat)"
   filter_warning:
-    name: "HRV Filterwarnung (Kandidat)"
+    name: "HRV Zustand 0xBC (nicht Filterwarnung)"
