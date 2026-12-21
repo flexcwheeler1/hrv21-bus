@@ -10,10 +10,20 @@ Liest den Bedienteil-Bus der Buderus Logavent HRV21 mit einem ESP32 mit und lief
 |---|---|---|
 | `stage` (Lüftungsstufe 1–4) | Adressen 0xBD / 0xB9 | gesichert (Mitschnitte) |
 | `setpoint` (Zuluft-Soll, °C) | Adresse 0xB7 | gesichert (Mitschnitte) |
-| `exhaust_raw` (Rohwert, 9 Bit) | Adresse 0xBA | Kandidat Ablufttemperatur, Skala offen |
-| `filter_warning` | Adresse 0xBC im Zyklus | Hypothese, wenig Datenbasis |
+| `exhaust_raw` (Rohwert, 9 Bit) | Adresse 0xBA | Kandidat Ablufttemperatur. **Nur Rohwert**, keine Umrechnung, keine Einheit |
+| `filter_warning` | Adresse 0xBC im Zyklus **und** Datenbits wie beobachtet (`11111110111`) | Hypothese, ein Mitschnitt. 0xBC mit anderen Datenbits wird nicht als Warnung gewertet, nur gezählt |
 
 Mit `log_frames: true` wird **jeder Frame** (Adresse + 9 Datenbits, Padding ignoriert) ins Log geschrieben, im selben Format wie `tools/hrv_decode.py frames`. Das ist gedacht, um weitere Adressen zuzuordnen.
+
+## Diagnose (alles optional, bewusst wenige Entitäten)
+
+| Option | Inhalt |
+|---|---|
+| `diagnostics` (Textsensor) | alle Zähler in einer Zeile: `ok` (gültig dekodiert), `rejected` (D0-Adressbit passt nicht), `invalid` (D1 ruhig, abgeschnitten oder zu viele Flanken), `unknown_addr`, `overflow` (Flankenpuffer übergelaufen), `pad` (Padding ≠ `11`), `stage?` (unbekannter Wert bei 0xBD/0xB9), `bc?` (0xBC mit anderen Datenbits). Wird höchstens alle 30 s und nur bei Änderung veröffentlicht. |
+| `bus_active` (Binärsensor, Heartbeat) | an, solange Frames gültig dekodiert werden; aus, wenn `bus_timeout` (Standard 10 s) kein Frame kam. Nur bei Änderung veröffentlicht. |
+| `frames_rejected`, `padding_anomalies` | dieselben Zähler einzeln als Sensoren (nur, falls du sie als Entität willst) |
+
+Unbekannte Adressen und unbekannte Stufenwerte werden **gezählt** und je neuem Wert **einmal** ins Log geschrieben (höchstens 8 verschiedene), damit das Log nicht überläuft. Wurde der Flankenpuffer überschrieben, wird der laufende Frame verworfen und neu synchronisiert (auch dann, wenn der Überlauf erst während des Auslesens passiert). 32-Bit-Zeitstempel überlaufen nach 71,6 min; alle Zeitdifferenzen sind vorzeichenlos bzw. als `int32` gerechnet und davon unberührt.
 
 ## Verwendung
 

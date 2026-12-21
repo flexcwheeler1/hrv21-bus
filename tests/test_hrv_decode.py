@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+"""Regressionstests auf den Mitschnitten in captures/ (Aufruf: python3 -I tests/test_hrv_decode.py)."""
+import contextlib, glob, io, os, re, sys, unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, 'tools'))
+import hrv_decode as h  # noqa: E402
+
+CAP = os.path.join(ROOT, 'captures')
+ALL = sorted(glob.glob(os.path.join(CAP, '*.sr')))
+CPP = os.path.join(ROOT, 'esphome', 'components', 'hrv21_bus', 'hrv21_bus.cpp')
+
+
+def run(fn, *args):
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        fn(*args)
+    return buf.getvalue()
+
+
+def stages(name):
+    out = []
+    for t, a, v in h.frames(os.path.join(CAP, name)):
+        st = h.STAGE_BD.get(v) if a == '10111101' else h.STAGE_B9.get(v) if a == '10111001' else None
+        if st and (not out or out[-1] != st):
+            out.append(st)
+    return out
+
+
+class Stage(unittest.TestCase):
+    def test_stage_sequences(self):
+        # 5-s-Mitschnitte mit je einem Tastendruck: a 1->2, b 2->3, c 3->4, d 4->1
+        for name, exp in [('stufe_a', [1, 2]), ('stufe_b', [2, 3]), ('stufe_c', [3, 4]), ('stufe_d', [4, 1])]:
+            self.assertEqual(stages(name + '.sr'), exp, name)
+
+    def test_setpoint_formula(self):
+        for t, byte in [(10, 255), (15, 230), (19, 210), (20, 205), (21, 200), (25, 180), (30, 155)]:
+            self.assertEqual(h.soll_from(format(byte, '08b') + '111'), t)
+        self.assertIsNone(h.soll_from('00000000111'))
+
+
+class Layout(unittest.TestCase):
+    def test_check_numbers(self):
+        r = h.check_stats(ALL)
+        self.assertEqual([os.path.basename(p) for p in r['skipped']], ['01_erste_aufnahme.sr'])
+        self.assertEqual((r['tot'], r['pad_ok']), (763, 759))
+        self.assertEqual((r['pl'], r['pl_ok']), (757, 757))   # D0-Regel an plausiblen Frames
+        self.assertEqual(r['raw_ok'], 759)
+        self.assertEqual(r['d0_bad'], [])
+
+    def test_polling_cycle(self):
+        anchor, cyc = h._cycles(os.path.join(CAP, '04_stufe1_konstant_22s.sr'))
+        self.assertEqual(anchor, 0xA0)
+        from collections import Counter
+        modal = Counter(tuple(c) for _, c in cyc).most_common(1)[0][0]
+        self.assertEqual(set(modal), h.KNOWN_ADDR)
+        self.assertEqual(len(modal), 25)
+
+
+class Tools(unittest.TestCase):
+    def test_bits_shows_stage_change(self):
+        out = run(h.cmd_bits, [os.path.join(CAP, 'stufe_a.sr'), '--addr', '0xBD'])
+        self.assertIn('bit7 1->0, bit8 0->1', out)
+
+    def test_analyze_marks_variable_bits(self):
+        out = run(h.cmd_analyze, [os.path.join(CAP, '04_stufe1_konstant_22s.sr'), '--addr', '0xA2'])
+        self.assertIn('0xA2', out)
+        self.assertNotIn('~', out.splitlines()[1])   # in Stufe 1 konstant
+
+    def test_compare_finds_stage_register(self):
+        out = run(h.cmd_compare, [os.path.join(CAP, 'stufe_a.sr'), os.path.join(CAP, 'stufe_b.sr')])
+        self.assertIn('0xBD', out)
+
+    def test_d0_second_half_constant_except_known(self):
+        out = run(h.cmd_d0, [os.path.join(CAP, '04_stufe1_konstant_22s.sr')])
+        self.assertIn('run 36', out)
+        self.assertIn('variabel', out)
+
+
+class CppConsistency(unittest.TestCase):
+    """Die Tabellen der ESPHome-Komponente muessen zum Python-Decoder passen (9 Datenbits ohne Padding)."""
+
+    def cpp(self):
+        with open(CPP) as f:
+            return f.read()
+
+    def table(self, name):
+        m = re.search(name + r'\[4\] = \{([^}]*)\}', self.cpp())
+        return [int(x.strip()[2:], 2) for x in m.group(1).split(',')]
+
+    def test_stage_tables(self):
+        for name, py in [('STAGE_BD', h.STAGE_BD), ('STAGE_B9', h.STAGE_B9)]:
+            exp = [int(k[:9], 2) for k, _ in sorted(py.items(), key=lambda kv: kv[1])]
+            self.assertEqual(self.table(name), exp, name)
+
+    def test_known_addresses(self):
+        m = re.search(r'KNOWN_ADDR\[25\] = \{([^}]*)\}', self.cpp(), re.S)
+        cpp = {int(x, 16) for x in re.findall(r'0x[0-9A-Fa-f]{2}', m.group(1))}
+        self.assertEqual(cpp, h.KNOWN_ADDR)
+
+    def test_bc_expected_value(self):
+        m = re.search(r'BC_EXPECTED9 = 0b([01]{9})', self.cpp())
+        self.assertEqual(m.group(1) + '11', '11111110111')   # beobachtet in filter_an (nicht in captures/)
+
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)

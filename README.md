@@ -35,7 +35,7 @@ Reverse Engineering des Bedienteil-(Fernbedienungs-)Busses der Lüftungsgeräte 
 | Prüfsumme | keine gefunden (nicht ausgeschlossen) |
 | Senden (Stufe setzen) | nicht untersucht |
 
-Details: [docs/protocol.md](docs/protocol.md).
+Details: [docs/protocol.md](docs/protocol.md) · Werkzeuge und Tests: [docs/tools.md](docs/tools.md) · Messplanung: [docs/experiments.md](docs/experiments.md).
 
 ## Schnellstart
 

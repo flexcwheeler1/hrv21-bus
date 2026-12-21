@@ -41,10 +41,10 @@ hrv21_bus:
   d1_pin: GPIO19      # Daten (Klemme 4)
   log_frames: true    # jeden Frame ins Log (Adresse + 9 Datenbits) – zum Sammeln von Daten
   validate_d0: true   # Frame verwerfen, wenn das D0-Adressbit nicht zur Adresse passt (auf false setzen, falls gar nichts ankommt)
-  frames_rejected:
-    name: "HRV verworfene Frames"
-  padding_anomalies:
-    name: "HRV Padding-Abweichungen"
+  bus_active:         # Heartbeat: an, solange Frames dekodiert werden
+    name: "HRV Bus aktiv"
+  diagnostics:        # alle Zaehler in einem Textsensor (ok, rejected, invalid, unknown_addr, overflow, ...)
+    name: "HRV Bus Diagnose"
   stage:
     name: "HRV Lüftungsstufe"
   setpoint:

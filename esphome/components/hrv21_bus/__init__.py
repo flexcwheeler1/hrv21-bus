@@ -2,16 +2,17 @@
 import esphome.codegen as cg
 import esphome.config_validation as cv
 from esphome import pins
-from esphome.components import binary_sensor, sensor
+from esphome.components import binary_sensor, sensor, text_sensor
 from esphome.const import (
     CONF_ID,
+    DEVICE_CLASS_CONNECTIVITY,
     ENTITY_CATEGORY_DIAGNOSTIC,
     STATE_CLASS_MEASUREMENT,
     STATE_CLASS_TOTAL_INCREASING,
 )
 
 CODEOWNERS = []
-AUTO_LOAD = ["sensor", "binary_sensor"]
+AUTO_LOAD = ["sensor", "binary_sensor", "text_sensor"]
 
 hrv21_bus_ns = cg.esphome_ns.namespace("hrv21_bus")
 Hrv21Bus = hrv21_bus_ns.class_("Hrv21Bus", cg.Component)
@@ -24,6 +25,9 @@ CONF_SETPOINT = "setpoint"
 CONF_EXHAUST_RAW = "exhaust_raw"
 CONF_FILTER_WARNING = "filter_warning"
 CONF_VALIDATE_D0 = "validate_d0"
+CONF_DIAGNOSTICS = "diagnostics"
+CONF_BUS_ACTIVE = "bus_active"
+CONF_BUS_TIMEOUT = "bus_timeout"
 CONF_FRAMES_REJECTED = "frames_rejected"
 CONF_PADDING_ANOMALIES = "padding_anomalies"
 
@@ -34,6 +38,15 @@ CONFIG_SCHEMA = cv.Schema(
         cv.Required(CONF_D1_PIN): pins.internal_gpio_input_pin_schema,
         cv.Optional(CONF_LOG_FRAMES, default=False): cv.boolean,
         cv.Optional(CONF_VALIDATE_D0, default=True): cv.boolean,
+        cv.Optional(CONF_BUS_TIMEOUT, default="10s"): cv.positive_time_period_milliseconds,
+        # Ein einziger Diagnose-Textsensor mit allen Zaehlern (statt vieler Entitaeten)
+        cv.Optional(CONF_DIAGNOSTICS): text_sensor.text_sensor_schema(
+            icon="mdi:stethoscope", entity_category=ENTITY_CATEGORY_DIAGNOSTIC
+        ),
+        # Heartbeat: an, solange Frames gueltig dekodiert werden
+        cv.Optional(CONF_BUS_ACTIVE): binary_sensor.binary_sensor_schema(
+            device_class=DEVICE_CLASS_CONNECTIVITY, entity_category=ENTITY_CATEGORY_DIAGNOSTIC
+        ),
         cv.Optional(CONF_FRAMES_REJECTED): sensor.sensor_schema(
             accuracy_decimals=0,
             icon="mdi:alert-circle-outline",
@@ -75,6 +88,11 @@ async def to_code(config):
     cg.add(var.set_d1_pin(d1))
     cg.add(var.set_log_frames(config[CONF_LOG_FRAMES]))
     cg.add(var.set_validate_d0(config[CONF_VALIDATE_D0]))
+    cg.add(var.set_bus_timeout_ms(config[CONF_BUS_TIMEOUT]))
+    if CONF_DIAGNOSTICS in config:
+        cg.add(var.set_diagnostics_sensor(await text_sensor.new_text_sensor(config[CONF_DIAGNOSTICS])))
+    if CONF_BUS_ACTIVE in config:
+        cg.add(var.set_bus_active_sensor(await binary_sensor.new_binary_sensor(config[CONF_BUS_ACTIVE])))
     if CONF_FRAMES_REJECTED in config:
         cg.add(var.set_frames_rejected_sensor(await sensor.new_sensor(config[CONF_FRAMES_REJECTED])))
     if CONF_PADDING_ANOMALIES in config:

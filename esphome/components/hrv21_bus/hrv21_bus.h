@@ -5,6 +5,7 @@
 #include "esphome/core/log.h"
 #include "esphome/components/sensor/sensor.h"
 #include "esphome/components/binary_sensor/binary_sensor.h"
+#include "esphome/components/text_sensor/text_sensor.h"
 
 namespace esphome {
 namespace hrv21_bus {
@@ -17,6 +18,9 @@ class Hrv21Bus : public Component {
   void set_d1_pin(InternalGPIOPin *pin) { this->d1_pin_ = pin; }
   void set_log_frames(bool v) { this->log_frames_ = v; }
   void set_validate_d0(bool v) { this->validate_d0_ = v; }
+  void set_bus_timeout_ms(uint32_t v) { this->bus_timeout_ms_ = v; }
+  void set_diagnostics_sensor(text_sensor::TextSensor *s) { this->diagnostics_ = s; }
+  void set_bus_active_sensor(binary_sensor::BinarySensor *s) { this->bus_active_ = s; }
   void set_frames_rejected_sensor(sensor::Sensor *s) { this->frames_rejected_s_ = s; }
   void set_padding_anomalies_sensor(sensor::Sensor *s) { this->padding_anomalies_s_ = s; }
   void set_stage_sensor(sensor::Sensor *s) { this->stage_ = s; }
@@ -61,6 +65,11 @@ class Hrv21Bus : public Component {
   void start_frame_(uint32_t t);
   void finish_frame_();
   void handle_frame_(uint8_t addr, uint16_t data9);
+  void on_overflow_();
+  static bool is_known_addr_(uint8_t addr);
+  // Begrenztes Seen-Set: true, wenn (key) neu ist und noch Platz war -> nur dann loggen (kein Log-Flut)
+  bool first_seen_(uint32_t *set, uint8_t *n, uint32_t key);
+  void publish_diag_(uint32_t now);
   bool d0_matches_(uint8_t addr);
 
   InternalGPIOPin *d0_pin_{nullptr};
@@ -94,6 +103,27 @@ class Hrv21Bus : public Component {
   uint8_t d1_lvl_[MAX_D1_EDGES];
   uint8_t n_d0_{0};
   uint32_t d0_t_[MAX_D0_EDGES];  // d0_t_[0] = Frame-Start (steigende Flanke), danach alle D0-Flanken
+
+  // Diagnose
+  text_sensor::TextSensor *diagnostics_{nullptr};
+  binary_sensor::BinarySensor *bus_active_{nullptr};
+  uint32_t bus_timeout_ms_{10000};
+  int8_t bus_active_state_{-1};
+  std::string last_diag_str_;
+  bool d1_overflow_{false};
+  uint32_t frames_ok_{0};        // gueltig dekodiert und weitergegeben
+  uint32_t frames_invalid_{0};   // D1 ruhig/abgeschnitten oder zu viele Flanken
+  uint32_t unknown_addr_{0};     // Adresse nicht unter den 25 bekannten
+  uint32_t buffer_overflows_{0}; // Ereignisse des Flankenpuffers gingen verloren
+  uint32_t unknown_stage_{0};    // 0xBD/0xB9 mit unbekanntem Datenwert
+  uint32_t bc_unexpected_{0};    // 0xBC mit anderen Datenbits als beobachtet
+  static constexpr uint8_t SEEN_MAX = 8;
+  uint32_t seen_stage_[SEEN_MAX];
+  uint8_t n_seen_stage_{0};
+  uint32_t seen_addr_[SEEN_MAX];
+  uint8_t n_seen_addr_{0};
+  uint32_t seen_bc_[SEEN_MAX];
+  uint8_t n_seen_bc_{0};
 
   uint32_t frames_rejected_{0};
   uint32_t padding_anomalies_{0};

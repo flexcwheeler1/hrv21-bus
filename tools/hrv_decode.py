@@ -10,10 +10,15 @@ ohne sigrok oder numpy. Nur Python 3.8+.
   hrv_decode.py frames DATEI   alle Frames: Zeit, Adresse, Daten
   hrv_decode.py diff A B       Adressen mit unterschiedlichen Werten (Mehrheitswert)
   hrv_decode.py check D...     Regressionstest: Padding-Bits und D0-Pulsbreiten (Exit 1 bei Abweichung)
+  hrv_decode.py analyze D... [--addr 0xB7]   Datenbits je Adresse: konstant/variabel, Werte, Haeufigkeit
+  hrv_decode.py compare A B [C...]           Mehrheitswert je Adresse und Datei, geaenderte Bits markiert
+  hrv_decode.py bits D [--addr 0xB7] [--stable 1]   zeitliche Aenderungen einzelner Datenbits
+  hrv_decode.py cycle D...                   Polling-Zyklus: fehlende/zusaetzliche Adressen je Durchlauf
+  hrv_decode.py d0 D... [--from 21] [--all]  D0-Pulsbreiten je Run (Standard: 2. Frame-Haelfte)
 
 Protokoll siehe ../PROTOKOLL.md. Bitzeit-Einheit U = 0,7075 ms.
 """
-import re, sys, zipfile
+import argparse, re, sys, zipfile
 from collections import Counter, defaultdict
 
 UNIT_S = 0.0007075          # 1 Einheit in Sekunden (1413 Hz)
@@ -125,6 +130,32 @@ def cmd_frames(path):
         print('%8.3f  0x%02X  %s' % (t, int(a, 2), v))
 
 
+def check_stats(paths):
+    """Zaehlt Padding-Bits und prueft die D0-Regel (siehe cmd_check). Liefert ein dict, gibt nichts aus."""
+    r = dict(tot=0, pad_ok=0, pl=0, pl_ok=0, raw_ok=0, pad_bad=[], d0_bad=[], skipped=[])
+    for path in paths:
+        fr = frames_ext(path)
+        if not fr or all(a == '11111111' for _, a, _, _ in fr):
+            r['skipped'].append(path)
+            continue
+        for t, a, v, rl in fr:
+            r['tot'] += 1
+            pad = v[9:] == '11'
+            r['pad_ok'] += pad
+            if not pad:
+                r['pad_bad'].append((path, t, int(a, 2), v))
+            lsb = int(a[-1])
+            exp = (4, 2) if lsb == 0 else (3, 3)
+            hit = len(rl) > D0_RUN_B and (rl[D0_RUN_A], rl[D0_RUN_B]) == exp
+            r['raw_ok'] += hit
+            if pad and int(a, 2) in KNOWN_ADDR:
+                r['pl'] += 1
+                r['pl_ok'] += hit
+                if not hit:
+                    r['d0_bad'].append((path, t, int(a, 2), rl[D0_RUN_A:D0_RUN_A + 1] + rl[D0_RUN_B:D0_RUN_B + 1]))
+    return r
+
+
 def cmd_check(paths):
     """Prueft (a) Padding = '11' (Datenbits 10..11) und (b) D0-Pulsbreiten an Run 20/36 gegen Adressbit 0.
 
@@ -132,37 +163,191 @@ def cmd_check(paths):
     Gewertet werden nur plausible Frames (Padding '11' und Adresse unter den 25 bekannten);
     Stoerframes werden getrennt gezaehlt. Dateien ohne aktives D1 (alle Adressen 0xFF) werden uebersprungen.
     Exit 1, wenn ein plausibler Frame die D0-Regel verletzt."""
-    tot = pad_ok = pl = pl_ok = raw_ok = 0
-    pad_bad, d0_bad = [], []
-    for path in paths:
-        fr = frames_ext(path)
-        if not fr or all(a == '11111111' for _, a, _, _ in fr):
-            print('%s: uebersprungen (D1 inaktiv, keine Adressen)' % path)
-            continue
-        for t, a, v, rl in fr:
-            tot += 1
-            pad = v[9:] == '11'
-            pad_ok += pad
-            if not pad:
-                pad_bad.append((path, t, int(a, 2), v))
-            lsb = int(a[-1])
-            exp = (4, 2) if lsb == 0 else (3, 3)
-            hit = len(rl) > D0_RUN_B and (rl[D0_RUN_A], rl[D0_RUN_B]) == exp
-            raw_ok += hit
-            if pad and int(a, 2) in KNOWN_ADDR:
-                pl += 1
-                pl_ok += hit
-                if not hit:
-                    d0_bad.append((path, t, int(a, 2), rl[D0_RUN_A:D0_RUN_A + 1] + rl[D0_RUN_B:D0_RUN_B + 1]))
-    print('Frames gewertet: %d' % tot)
-    print('Padding "11":    %d / %d' % (pad_ok, tot))
-    for p, t, a, v in pad_bad:
+    r = check_stats(paths)
+    for p in r['skipped']:
+        print('%s: uebersprungen (D1 inaktiv, keine Adressen)' % p)
+    print('Frames gewertet: %d' % r['tot'])
+    print('Padding "11":    %d / %d' % (r['pad_ok'], r['tot']))
+    for p, t, a, v in r['pad_bad']:
         print('  Abweichung %s t=%.3f s 0x%02X Daten=%s' % (p, t, a, v))
-    print('D0-Regel, alle Frames:        %d / %d' % (raw_ok, tot))
-    print('D0-Regel, plausible Frames:   %d / %d  (Padding 11, bekannte Adresse)' % (pl_ok, pl))
-    for p, t, a, r in d0_bad:
-        print('  Verletzung %s t=%.3f s 0x%02X Run20/36=%s' % (p, t, a, r))
-    sys.exit(1 if d0_bad else 0)
+    print('D0-Regel, alle Frames:        %d / %d' % (r['raw_ok'], r['tot']))
+    print('D0-Regel, plausible Frames:   %d / %d  (Padding 11, bekannte Adresse)' % (r['pl_ok'], r['pl']))
+    for p, t, a, x in r['d0_bad']:
+        print('  Verletzung %s t=%.3f s 0x%02X Run20/36=%s' % (p, t, a, x))
+    sys.exit(1 if r['d0_bad'] else 0)
+
+
+# ---------------------------------------------------------------- Analysewerkzeuge
+
+def _addr(txt):
+    return int(txt, 0)
+
+
+def _plain(path, include_odd=False):
+    """Frames einer Datei; Stoerframes (Padding != 11 oder unbekannte Adresse) werden weggelassen,
+    ausser include_odd. D1-inaktive Dateien liefern eine leere Liste."""
+    out = []
+    for t, a, v, rl in frames_ext(path):
+        ai = int(a, 2)
+        if ai == 0xFF and v == '1' * 11:
+            continue
+        if include_odd or (v[9:] == '11' and ai in KNOWN_ADDR):
+            out.append((t, ai, v, rl))
+    return out
+
+
+def _bitmask(vals):
+    """Je Bitposition 0..10: '0'/'1' konstant, '~' variabel."""
+    out = []
+    for i in range(11):
+        col = {v[i] for v in vals}
+        out.append(col.pop() if len(col) == 1 else '~')
+    return ''.join(out[:9]) + '|' + ''.join(out[9:])
+
+
+def cmd_analyze(argv):
+    ap = argparse.ArgumentParser(prog='analyze')
+    ap.add_argument('files', nargs='+')
+    ap.add_argument('--addr', type=_addr)
+    ap.add_argument('--all', action='store_true', help='auch Stoerframes')
+    o = ap.parse_args(argv)
+    g = defaultdict(list)
+    for f in o.files:
+        for t, a, v, _ in _plain(f, o.all):
+            g[a].append(v)
+    print('Adr   n     Werte  Datenbits(9)|Pad  haeufigster Wert (Anteil)   [~ = variabel]')
+    for a in sorted(g):
+        if o.addr is not None and a != o.addr:
+            continue
+        vals = g[a]
+        c = Counter(vals)
+        v0, n0 = c.most_common(1)[0]
+        print('0x%02X %5d %6d  %s  %s|%s (%3d%%)' % (a, len(vals), len(c), _bitmask(vals), v0[:9], v0[9:], 100 * n0 // len(vals)))
+
+
+def cmd_compare(argv):
+    ap = argparse.ArgumentParser(prog='compare')
+    ap.add_argument('files', nargs='+')
+    o = ap.parse_args(argv)
+    if len(o.files) < 2:
+        ap.error('mindestens zwei Dateien')
+    tabs = []
+    for f in o.files:
+        g = defaultdict(list)
+        for t, a, v, _ in _plain(f):
+            g[a].append(v)
+        tabs.append({a: Counter(v).most_common(1)[0][0] for a, v in g.items()})
+    for i, f in enumerate(o.files):
+        print('[%d] %s' % (i, f))
+    print('Adr   ' + '  '.join('%-11s' % ('[%d]' % i) for i in range(len(tabs))) + '  Aenderung ggue. [0] (Bitpositionen 0..8, MSB zuerst)')
+    for a in sorted(set().union(*tabs)):
+        cells, notes = [], []
+        ref = tabs[0].get(a)
+        for i, t in enumerate(tabs):
+            v = t.get(a)
+            cells.append('%-11s' % (v[:9] + '  ' if v else '--'))
+            if i and ref and v and v != ref:
+                bits = [str(k) for k in range(9) if v[k] != ref[k]]
+                notes.append('[%d]: %s' % (i, ','.join(bits) or 'nur Padding'))
+            elif i and (ref is None) != (v is None):
+                notes.append('[%d]: %s' % (i, 'fehlt in [0]' if ref is None else 'fehlt'))
+        if notes or ref is None:
+            print('0x%02X  %s  %s' % (a, '  '.join(cells), '; '.join(notes)))
+    print('(nur Adressen mit Unterschieden oder fehlenden Werten)')
+
+
+def cmd_bits(argv):
+    ap = argparse.ArgumentParser(prog='bits')
+    ap.add_argument('file')
+    ap.add_argument('--addr', type=_addr)
+    ap.add_argument('--stable', type=int, default=1, help='Wert muss so oft hintereinander auftreten (Standard 1; 2 unterdrueckt einzelne Stoerframes, braucht aber lange Mitschnitte)')
+    o = ap.parse_args(argv)
+    cur, cand, cnt = {}, {}, {}
+    for t, a, v, _ in _plain(o.file):
+        if o.addr is not None and a != o.addr:
+            continue
+        if a not in cur:
+            cur[a] = v
+            print('t=%7.3f s  0x%02X  Start      %s|%s' % (t, a, v[:9], v[9:]))
+            continue
+        if v == cur[a]:
+            cand.pop(a, None)
+            continue
+        if cand.get(a) == v:
+            cnt[a] += 1
+        else:
+            cand[a], cnt[a] = v, 1
+        if cnt[a] >= o.stable:
+            old = cur[a]
+            ch = ['bit%d %s->%s' % (k, old[k], v[k]) for k in range(11) if old[k] != v[k]]
+            print('t=%7.3f s  0x%02X  %s|%s  %s' % (t, a, v[:9], v[9:], ', '.join(ch)))
+            cur[a] = v
+            cand.pop(a, None)
+
+
+def _cycles(path):
+    """Zerlegt die Adressfolge (alle Frames, auch Stoerframes) an einer festen Ankeradresse. Liefert (anker, [(t, [adressen])...])."""
+    seq = [(t, a) for t, a, v, _ in _plain(path, include_odd=True)]
+    if not seq:
+        return None, []
+    cnt = Counter(a for _, a in seq)
+    top = max(cnt.values())
+    anchor = min(a for a, n in cnt.items() if n >= 0.8 * top and a in KNOWN_ADDR) if any(
+        n >= 0.8 * top and a in KNOWN_ADDR for a, n in cnt.items()) else cnt.most_common(1)[0][0]
+    idx = [i for i, (_, a) in enumerate(seq) if a == anchor]
+    cyc = [(seq[i][0], [a for _, a in seq[i:j]]) for i, j in zip(idx, idx[1:])]
+    return anchor, cyc
+
+
+def cmd_cycle(argv):
+    ap = argparse.ArgumentParser(prog='cycle')
+    ap.add_argument('files', nargs='+')
+    o = ap.parse_args(argv)
+    for f in o.files:
+        anchor, cyc = _cycles(f)
+        if not cyc:
+            print('%s: kein vollstaendiger Zyklus' % f)
+            continue
+        modal = Counter(tuple(c) for _, c in cyc).most_common(1)[0][0]
+        print('%s: %d Zyklen ab 0x%02X, haeufigste Folge %d Adressen (%d x)' % (
+            f, len(cyc), anchor, len(modal), Counter(tuple(c) for _, c in cyc)[modal]))
+        miss_known = sorted(KNOWN_ADDR - set(modal))
+        extra_known = sorted(set(modal) - KNOWN_ADDR)
+        if miss_known:
+            print('  in haeufigster Folge fehlend (ggue. den 25 bekannten): ' + ' '.join('0x%02X' % a for a in miss_known))
+        if extra_known:
+            print('  in haeufigster Folge zusaetzlich: ' + ' '.join('0x%02X' % a for a in extra_known))
+        for t, c in cyc:
+            if tuple(c) != modal:
+                miss = [a for a in modal if a not in c]
+                extra = [a for a in c if a not in modal]
+                print('  t=%7.3f s  %d Adressen  fehlt: %s  zusaetzlich: %s' % (
+                    t, len(c), ' '.join('0x%02X' % a for a in miss) or '-', ' '.join('0x%02X' % a for a in extra) or '-'))
+
+
+def cmd_d0(argv):
+    ap = argparse.ArgumentParser(prog='d0')
+    ap.add_argument('files', nargs='+')
+    ap.add_argument('--from', dest='first', type=int, default=21, help='erster Run-Index (Standard 21 = 2. Haelfte)')
+    ap.add_argument('--all', action='store_true', help='auch Stoerframes')
+    o = ap.parse_args(argv)
+    fr = []
+    for f in o.files:
+        fr += _plain(f, o.all)
+    print('%d Frames; Run-Index ab Frame-Start (Run 0 = High), Breiten in U' % len(fr))
+    for k in range(o.first, 42):
+        c = Counter(rl[k] for _, _, _, rl in fr if len(rl) > k)
+        n = sum(c.values())
+        if not n:
+            continue
+        kind = 'High' if k % 2 == 0 else 'Low '
+        if len(c) == 1:
+            print('run %2d %s konstant %d U' % (k, kind, next(iter(c))))
+            continue
+        # Zusammenhang mit Adress-LSB: je Breite der Anteil gerade/ungerade
+        det = sum(max(Counter(a & 1 for _, a, _, rl in fr if len(rl) > k and rl[k] == w).values()) for w in c)
+        print('run %2d %s variabel  %s   Adress-LSB bestimmt Breite in %d/%d' % (
+            k, kind, ' '.join('%dU:%d' % (w, c[w]) for w in sorted(c)), det, n))
 
 
 def cmd_diff(pa, pb):
@@ -184,4 +369,9 @@ if __name__ == '__main__':
     elif c == 'frames': cmd_frames(sys.argv[2])
     elif c == 'diff': cmd_diff(sys.argv[2], sys.argv[3])
     elif c == 'check': cmd_check(sys.argv[2:])
+    elif c == 'analyze': cmd_analyze(sys.argv[2:])
+    elif c == 'compare': cmd_compare(sys.argv[2:])
+    elif c == 'bits': cmd_bits(sys.argv[2:])
+    elif c == 'cycle': cmd_cycle(sys.argv[2:])
+    elif c == 'd0': cmd_d0(sys.argv[2:])
     else: print(__doc__); sys.exit(1)

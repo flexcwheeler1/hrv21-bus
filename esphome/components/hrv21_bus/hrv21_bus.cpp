@@ -10,6 +10,29 @@ static const char *const TAG = "hrv21_bus";
 static const uint16_t STAGE_BD[4] = {0b101110110, 0b101110101, 0b101110100, 0b101110011};
 static const uint16_t STAGE_B9[4] = {0b111110001, 0b111101101, 0b111100101, 0b111011101};
 
+// Die 25 Adressen des Polling-Zyklus (siehe docs/protocol.md)
+static const uint8_t KNOWN_ADDR[25] = {0xA0, 0xA2, 0xA4, 0xA6, 0xA7, 0xA8, 0xA9, 0xAA, 0xAB, 0xAC, 0xAD, 0xAE, 0xAF,
+                                       0xB0, 0xB1, 0xB2, 0xB4, 0xB6, 0xB7, 0xB8, 0xB9, 0xBA, 0xBB, 0xBD, 0xBE};
+// 0xBC (Hypothese Filterwarnung): bisher einmal beobachtet mit 11111110111 = 9 Datenbits 111111101 + Padding 11
+static const uint16_t BC_EXPECTED9 = 0b111111101;
+
+bool Hrv21Bus::is_known_addr_(uint8_t addr) {
+  for (uint8_t a : KNOWN_ADDR)
+    if (a == addr)
+      return true;
+  return false;
+}
+
+bool Hrv21Bus::first_seen_(uint32_t *set, uint8_t *n, uint32_t key) {
+  for (uint8_t i = 0; i < *n; i++)
+    if (set[i] == key)
+      return false;
+  if (*n >= SEEN_MAX)
+    return false;  // Set voll: weiter zaehlen, nicht mehr loggen
+  set[(*n)++] = key;
+  return true;
+}
+
 void IRAM_ATTR Hrv21Bus::isr_d0_cb_(Hrv21Bus *self) { self->push_(0, self->isr_d0_pin_.digital_read()); }
 void IRAM_ATTR Hrv21Bus::isr_d1_cb_(Hrv21Bus *self) { self->push_(1, self->isr_d1_pin_.digital_read()); }
 
@@ -31,6 +54,9 @@ void Hrv21Bus::dump_config() {
   LOG_PIN("  D1 (Daten): ", this->d1_pin_);
   ESP_LOGCONFIG(TAG, "  Frames loggen: %s", this->log_frames_ ? "ja" : "nein");
   ESP_LOGCONFIG(TAG, "  D0-Adressbit pruefen: %s", this->validate_d0_ ? "ja" : "nein");
+  ESP_LOGCONFIG(TAG, "  Bus-Timeout (Heartbeat): %u ms", (unsigned) this->bus_timeout_ms_);
+  LOG_TEXT_SENSOR("  ", "Diagnose", this->diagnostics_);
+  LOG_BINARY_SENSOR("  ", "Bus aktiv", this->bus_active_);
   LOG_SENSOR("  ", "Verworfene Frames", this->frames_rejected_s_);
   LOG_SENSOR("  ", "Padding-Abweichungen", this->padding_anomalies_s_);
   LOG_SENSOR("  ", "Stufe", this->stage_);
@@ -39,38 +65,41 @@ void Hrv21Bus::dump_config() {
   LOG_BINARY_SENSOR("  ", "Filterwarnung", this->filter_warning_);
 }
 
+void Hrv21Bus::on_overflow_() {
+  // Ereignisse gingen verloren: Puffer neu synchronisieren, laufenden Frame verwerfen
+  uint32_t head = this->head_;
+  this->dropped_ += head - this->tail_;
+  this->tail_ = head;
+  this->frame_active_ = false;
+  this->buffer_overflows_++;
+  if (this->buffer_overflows_ <= 3 || this->buffer_overflows_ % 100 == 0)
+    ESP_LOGW(TAG, "Pufferueberlauf #%u, Flanken verworfen (gesamt %u)", (unsigned) this->buffer_overflows_,
+             (unsigned) this->dropped_);
+}
+
 void Hrv21Bus::loop() {
-  // Pufferueberlauf: neu synchronisieren
+  // Pufferueberlauf vor dem Lesen: neu synchronisieren
   uint32_t head = this->head_;
   if (head - this->tail_ > BUF_SIZE) {
-    this->dropped_ += head - this->tail_;
-    this->tail_ = head;
-    this->frame_active_ = false;
-    ESP_LOGW(TAG, "Pufferueberlauf, Flanken verworfen (gesamt %u)", (unsigned) this->dropped_);
+    this->on_overflow_();
     return;
   }
   while (this->tail_ != head) {
-    Edge e = this->buf_[this->tail_ & (BUF_SIZE - 1)];
-    this->tail_++;
+    uint32_t idx = this->tail_;
+    Edge e = this->buf_[idx & (BUF_SIZE - 1)];
+    // Die ISR kann den Eintrag waehrend des Kopierens ueberschrieben haben (Zeiger holt auf)
+    if (this->head_ - idx > BUF_SIZE) {
+      this->on_overflow_();
+      return;
+    }
+    this->tail_ = idx + 1;
     this->process_(e);
   }
   // Frame abschliessen, wenn keine weiteren Flanken kommen
   if (this->frame_active_ && (int32_t) (micros() - this->frame_t0_) > (int32_t) FRAME_END_US) {
     this->finish_frame_();
   }
-  // Diagnosezaehler hoechstens alle 30 s und nur bei Aenderung veroeffentlichen
-  uint32_t now_d = millis();
-  if (now_d - this->last_diag_ms_ > 30000) {
-    this->last_diag_ms_ = now_d;
-    if (this->frames_rejected_s_ != nullptr && this->diag_pub_rej_ != this->frames_rejected_) {
-      this->diag_pub_rej_ = this->frames_rejected_;
-      this->frames_rejected_s_->publish_state(this->frames_rejected_);
-    }
-    if (this->padding_anomalies_s_ != nullptr && this->diag_pub_pad_ != this->padding_anomalies_) {
-      this->diag_pub_pad_ = this->padding_anomalies_;
-      this->padding_anomalies_s_->publish_state(this->padding_anomalies_);
-    }
-  }
+  this->publish_diag_(millis());
   // Filterwarnung zuruecknehmen: 0xBC kam seit mehr als einem Polling-Zyklus nicht mehr
   uint32_t now = millis();
   if (this->filter_warning_ != nullptr && this->filter_state_ != 0 && this->frames_ > 0 &&
@@ -78,6 +107,40 @@ void Hrv21Bus::loop() {
       now - this->last_bc_ms_ > 6000) {
     this->filter_state_ = 0;
     this->filter_warning_->publish_state(false);
+  }
+}
+
+void Hrv21Bus::publish_diag_(uint32_t now) {
+  // Heartbeat: nur bei Aenderung publizieren
+  if (this->bus_active_ != nullptr) {
+    bool active = this->frames_ok_ > 0 && (now - this->last_frame_ms_) < this->bus_timeout_ms_;
+    if (this->bus_active_state_ != (int8_t) active) {
+      this->bus_active_state_ = active;
+      this->bus_active_->publish_state(active);
+    }
+  }
+  // Zaehler hoechstens alle 30 s und nur bei Aenderung
+  if (now - this->last_diag_ms_ <= 30000)
+    return;
+  this->last_diag_ms_ = now;
+  if (this->frames_rejected_s_ != nullptr && this->diag_pub_rej_ != this->frames_rejected_) {
+    this->diag_pub_rej_ = this->frames_rejected_;
+    this->frames_rejected_s_->publish_state(this->frames_rejected_);
+  }
+  if (this->padding_anomalies_s_ != nullptr && this->diag_pub_pad_ != this->padding_anomalies_) {
+    this->diag_pub_pad_ = this->padding_anomalies_;
+    this->padding_anomalies_s_->publish_state(this->padding_anomalies_);
+  }
+  char buf[128];
+  snprintf(buf, sizeof(buf), "ok=%u rejected=%u invalid=%u unknown_addr=%u overflow=%u pad=%u stage?=%u bc?=%u",
+           (unsigned) this->frames_ok_, (unsigned) this->frames_rejected_, (unsigned) this->frames_invalid_,
+           (unsigned) this->unknown_addr_, (unsigned) this->buffer_overflows_, (unsigned) this->padding_anomalies_,
+           (unsigned) this->unknown_stage_, (unsigned) this->bc_unexpected_);
+  if (this->last_diag_str_ != buf) {
+    this->last_diag_str_ = buf;
+    ESP_LOGD(TAG, "Diagnose: %s", buf);
+    if (this->diagnostics_ != nullptr)
+      this->diagnostics_->publish_state(buf);
   }
 }
 
@@ -100,6 +163,8 @@ void Hrv21Bus::process_(const Edge &e) {
       this->d1_t_[this->n_d1_] = e.t;
       this->d1_lvl_[this->n_d1_] = e.level;
       this->n_d1_++;
+    } else if (this->frame_active_) {
+      this->d1_overflow_ = true;
     }
   }
 }
@@ -110,6 +175,7 @@ void Hrv21Bus::start_frame_(uint32_t t) {
   this->frame_active_ = true;
   this->frame_t0_ = t;
   this->n_d1_ = 0;
+  this->d1_overflow_ = false;
   this->d0_t_[0] = t;
   this->n_d0_ = 1;
   this->d1_start_ = this->d1_level_;
@@ -117,8 +183,10 @@ void Hrv21Bus::start_frame_(uint32_t t) {
 
 void Hrv21Bus::finish_frame_() {
   this->frame_active_ = false;
-  if (this->n_d1_ < 2)
-    return;  // D1 ruhig: kein Frame
+  if (this->n_d1_ < 2 || this->d1_overflow_ || this->n_d0_ >= MAX_D0_EDGES) {
+    this->frames_invalid_++;  // D1 ruhig, zu viele Flanken (Stoerung) oder abgeschnitten
+    return;
+  }
   uint32_t bits = 0;
   for (uint8_t j = 0; j < NBITS; j++) {
     uint32_t ts = this->frame_t0_ + (uint32_t) (UNIT_US * (7.5f + 4.0f * j));
@@ -162,7 +230,13 @@ void Hrv21Bus::handle_frame_(uint8_t addr, uint16_t data) {  // data = 9 Datenbi
   if (this->frames_ == 0)
     this->first_frame_ms_ = now;
   this->frames_++;
+  this->frames_ok_++;
   this->last_frame_ms_ = now;
+  if (!is_known_addr_(addr)) {
+    this->unknown_addr_++;
+    if (this->first_seen_(this->seen_addr_, &this->n_seen_addr_, addr))
+      ESP_LOGW(TAG, "unbekannte Adresse 0x%02X (data9=0x%03X); weitere gleiche Meldungen unterdrueckt", addr, data);
+  }
 
   if (this->log_frames_) {
     char b[10];
@@ -188,14 +262,21 @@ void Hrv21Bus::handle_frame_(uint8_t addr, uint16_t data) {  // data = 9 Datenbi
     case 0xBD:
     case 0xB9: {
       const uint16_t *tab = (addr == 0xBD) ? STAGE_BD : STAGE_B9;
+      bool found = false;
       for (int i = 0; i < 4; i++) {
         if (tab[i] == data) {
+          found = true;
           if (this->stage_ != nullptr && this->last_stage_ != (float) (i + 1)) {
             this->last_stage_ = i + 1;
             this->stage_->publish_state(i + 1);
           }
           break;
         }
+      }
+      if (!found) {  // nur zaehlen und je neuem Wert einmal loggen (max. 8 verschiedene)
+        this->unknown_stage_++;
+        if (this->first_seen_(this->seen_stage_, &this->n_seen_stage_, ((uint32_t) addr << 16) | data))
+          ESP_LOGW(TAG, "0x%02X: unbekannter Stufenwert data9=0x%03X (nicht in Tabelle)", addr, data);
       }
       break;
     }
@@ -207,7 +288,13 @@ void Hrv21Bus::handle_frame_(uint8_t addr, uint16_t data) {  // data = 9 Datenbi
       }
       break;
     }
-    case 0xBC:  // Kandidat Filterwarnung: Adresse nur bei aktiver Warnung im Zyklus
+    case 0xBC:  // HYPOTHESE Filterwarnung: Adresse nur bei aktiver Warnung im Zyklus (1 Mitschnitt)
+      if (data != BC_EXPECTED9) {  // andere Datenbits als beobachtet: nicht als Warnung werten
+        this->bc_unexpected_++;
+        if (this->first_seen_(this->seen_bc_, &this->n_seen_bc_, data))
+          ESP_LOGW(TAG, "0xBC mit unerwarteten Datenbits data9=0x%03X (erwartet 0x%03X)", data, BC_EXPECTED9);
+        break;
+      }
       this->last_bc_ms_ = now;
       if (this->filter_warning_ != nullptr && this->filter_state_ != 1) {
         this->filter_state_ = 1;
