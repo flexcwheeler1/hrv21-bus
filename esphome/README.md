@@ -13,7 +13,7 @@ Zahlenformat: `val(Adresse) = 255 − (niedrige 8 der 9 Datenbits)`, 16-Bit-Zahl
 | `stage` (Lüftungsstufe 1–4) | `val(0xBD) − 136` (0xB9 als Gegenprobe) | gesichert |
 | `setpoint` (Zuluft-Soll, °C, 0,1 Schritte) | `10 + val(0xB7)/10` | gesichert |
 | `exhaust_rpm`, `supply_rpm` | `val(0xB4)·256 + val(0xB6)`, `val(0xB0)·256 + val(0xB2)` | je 1 Punkt, plausibel. Median über 3 Werte, höchstens alle 30 s; nach 10 min ohne Update unbekannt |
-| `exhaust_temp`, `supply_temp` (Kandidaten) | `val(0xAC)`, `val(0xA6)` | je 1 Displaypunkt, ganze Grad. `supply_temp` heißt am Display „Zuluft“, ist aber vermutlich die angesaugte Außenluft |
+| `exhaust_temp`, `supply_temp` (Kandidaten) | `val(0xAC)`, `val(0xA6)` | je 1 Displaypunkt, ganze Grad. `supply_temp` ist trotz des Namens vermutlich die angesaugte **Außenluft**; der Name bleibt bis zur Bestätigung am Display. Kandidat für die Zuluft: `0xAA` über `raw`, `255 − (Rohwert mod 256)` |
 | `airflow_raw` | `val(0xA0)·256 + val(0xA2)` | nur roh, Faktor offen |
 | `exhaust_raw` | `0xBA` | **Bedeutung offen** (nicht Abluft) |
 | `filter_warning` | ob `0xBC` im Zyklus ist | **keine** Filterwarnung, nicht für Automationen nutzen |
