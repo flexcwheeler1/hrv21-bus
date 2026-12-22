@@ -146,6 +146,8 @@ Nachgerechnet an `captures/` und der Sitzung `session_20261221_2150.jsonl` (Prü
 | 22.12., 09:24, Stufe 1 | 174 | 7,3 K | 8 K | 8 K |
 | 22.12., 14:14, Stufe 1 | 117 | 4,9 K | 5 K | 5 K |
 
+Der Wert 323 ist **kein Lesefehler**: Beim Zurückschalten von Stufe 2 auf 1 (Taste läuft 2 → 3 → 4 → 1) lagen die Stufen 3 und 4 je einen Polling-Zyklus an. Bei t = 280 s stehen `0xBD` = 139, `0xB9` = 26, `0xAB` = 69, `0xAF` = 243, `0xA9` = 7 und `0xAD` = 6, genau wie in `stufe_c.sr`; bei t = 281,9 s folgt `0xBD` = 140 (Stufe 4). Erwartet wären 174 · 130/70 = 323,1. `0xA0` = 1 ist dabei das normale Hi-Byte für Werte ab 256, wie bei 306 in `stufe_d.sr`.
+
 Die Differenzen aus ganzen Grad haben bis zu ±1 K Fehler. Die Sitzung vom 21.12. spricht für `0xAA` (oder `0xA8`) als Zuluft und gegen `0xAC`. Der Faktor 0,34 ist angenommen, nicht gemessen. Test: Info-Seite „aktuell eingesparte Heizleistung“ (Taste Menü aus der Standardanzeige) mit dem Buswert vergleichen.
 
 **`0xBA` als Abluft mit Zehnteln:** Die Standardanzeige zeigt die Abluft mit einer Nachkommastelle, `0xAC` liefert nur ganze Grad. Mit `4,7 + val/10` ergeben sich 18,3–18,5 am 20.12. (`0xAC` = 18), 17,9–18,2 am 21.12. (18), 16,5 am 22.12. um 09:24 (16) und 18,3 um 14:14 (18). Der letzte Wert lag im vorher angegebenen Erwartungsbereich. Die ältere Umrechnung `(roh − 192) · 0,1` hatte die falsche Richtung und bleibt widerlegt. Der Versatz 4,7 ist nur an einem Displaywert festgemacht.
@@ -163,6 +165,10 @@ Aussagen oben zu kurzen Zyklen und fehlenden Adressen sind damit **überholt**: 
 Kurze Zyklen traten fast nur zusammen mit `0xBC` auf (je nach Zählweise 128 von 133 oder 124 von 124). Der Grund ist **offen**. Die zusätzliche Adresse erklärt es nicht: Volle Zyklen mit `0xBC` sind länger, nicht dichter.
 
 Zuvor als Hypothese geführt und damit **überholt**: `0xB2` = Abluft-Drehzahl (richtig: Lo-Byte der **Zuluft**-Drehzahl), `0xB6` = Zuluft (richtig: Lo-Byte der **Abluft**), Faktoren 4,2 und 4,4, `0xBA` mit der Umrechnung `(roh − 192) · 0,1`, `0xA0`/`0xA2` als Luftmengen-Vorgabe, `0xB2`/`0xB6` als Uhrzeit.
+
+## Lesefehler mit Datenbit 8 = 1
+
+Einzelne Lesefehler bestehen die Bit-8-Prüfung. In der Sitzung vom 2026-12-21: `0xA0` = 161 (t = 88,3 s), `0xBB` = 9 (282,0 s), `0xAA` = 16 (633,9 s, auch ein echter kurzer Wechsel möglich), `0xB9` = 15 (688,4 s). Die Komponente fängt solche Einzelfälle ab: einfache Werte erst nach zwei gleichen Frames, 16-Bit-Paare über den Median aus drei Zyklen. Wer Mitschnitte selbst auswertet, muss das ebenfalls tun. Umgekehrt kann ein echter Zustand nur einen Zyklus dauern, deshalb vor dem Verwerfen die übrigen Register desselben Zyklus ansehen.
 
 ## Angaben aus der Anleitung
 
