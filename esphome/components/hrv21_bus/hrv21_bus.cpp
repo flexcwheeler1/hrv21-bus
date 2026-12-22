@@ -340,6 +340,13 @@ void Hrv21Bus::count_cycle_(uint8_t addr, uint32_t now) {
   }
 }
 
+// Unbekannte Stufenwerte zaehlen und je neuem Wert einmal loggen (max. 8 verschiedene)
+void Hrv21Bus::note_unknown_stage_(uint8_t addr, uint16_t data) {
+  this->unknown_stage_++;
+  if (this->first_seen_(this->seen_stage_, &this->n_seen_stage_, ((uint32_t) addr << 16) | data))
+    ESP_LOGW(TAG, "0x%02X: unbekannter Stufenwert data9=0x%03X", addr, data);
+}
+
 void Hrv21Bus::handle_frame_(uint8_t addr, uint16_t data) {  // data = 9 Datenbits
   if (!(data & 0x100)) {  // Datenbit 8 ist sonst immer 1: Bits verrutscht (z. B. 0xA8: 247 statt 495)
     this->bit8_errors_++;
@@ -405,36 +412,33 @@ void Hrv21Bus::handle_frame_(uint8_t addr, uint16_t data) {  // data = 9 Datenbi
       }
       break;
     }
-    case 0xBD:
-    case 0xB9: {
-      int stage = 0;
-      bool found = false;
-      if (addr == 0xBD) {  // Stufe = val(BD) - 136
-        stage = (int) val_(data) - 136;
-        found = stage >= 1 && stage <= 4;
-        if (data == 0x1FF) {  // alle Datenbits 1 (val = 0): Anlage aus (1 Sitzung), Stufe 0
-          stage = 0;
-          found = true;
-        }
-      } else {
-        for (int i = 0; i < 4; i++) {
-          if (STAGE_B9[i] == data) {
-            stage = i + 1;
-            found = true;
-            break;
-          }
-        }
-      }
-      if (found) {
-        if (confirmed && this->stage_ != nullptr && this->last_stage_ != (float) stage) {
+    case 0xBD: {  // Bits: 1 0 A 0 1 s s s; s = Stufe 1..4, A = Automatik, alles 0 = Anlage aus
+      uint8_t v = val_(data);
+      int stage = v & 0x07;
+      bool off = v == 0;
+      if (off || ((v & 0xD8) == 0x88 && stage >= 1 && stage <= 4)) {
+        if (!confirmed)
+          break;
+        if (this->stage_ != nullptr && this->last_stage_ != (float) stage) {
           this->last_stage_ = stage;
           this->stage_->publish_state(stage);
         }
-      } else {  // nur zaehlen und je neuem Wert einmal loggen (max. 8 verschiedene)
-        this->unknown_stage_++;
-        if (this->first_seen_(this->seen_stage_, &this->n_seen_stage_, ((uint32_t) addr << 16) | data))
-          ESP_LOGW(TAG, "0x%02X: unbekannter Stufenwert data9=0x%03X", addr, data);
+        int8_t mode = (v & 0x20) ? 1 : 0;
+        if (!off && this->auto_mode_ != nullptr && this->auto_state_ != mode) {  // bei "aus" letzten Stand behalten
+          this->auto_state_ = mode;
+          this->auto_mode_->publish_state(mode == 1);
+        }
+      } else {
+        this->note_unknown_stage_(addr, data);
       }
+      break;
+    }
+    case 0xB9: {  // Redundant zu 0xBD, bleibt bei "aus" auf der letzten Stufe: nur unbekannte Werte melden
+      bool found = false;
+      for (uint16_t known : STAGE_B9)
+        found = found || known == data;
+      if (!found)
+        this->note_unknown_stage_(addr, data);
       break;
     }
     case 0xBA: {  // Bedeutung OFFEN (nicht Abluft), nur Rohwert

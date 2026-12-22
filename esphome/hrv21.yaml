@@ -47,8 +47,10 @@ hrv21_bus:
   diagnostics:        # alle Zaehler in einem Textsensor (ok, rejected, invalid, unknown_addr, overflow, ...)
     name: "HRV Bus Diagnose"
   # Zahlenformat: val(Adresse) = 255 - (niedrige 8 der 9 Datenbits). Siehe docs/protocol.md.
-  stage:                    # val(0xBD) - 136
+  stage:                    # val(0xBD) & 7, 0 = Anlage aus
     name: "HRV Lüftungsstufe"
+  auto_mode:                # Bit 5 von val(0xBD), 1 Sitzung
+    name: "HRV Automatikbetrieb"
   setpoint:                 # 10 + val(0xB7)/10
     name: "HRV Zuluft-Soll"
   exhaust_rpm:              # val(0xB4)*256 + val(0xB6), hoechstens alle 30 s, Median ueber 3

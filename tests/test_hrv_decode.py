@@ -169,8 +169,22 @@ class Values(unittest.TestCase):
         a = [x for t, x in v['exhaust_temp_AC'] if 199 <= t < 229] or [x for t, x in v['exhaust_temp_AC']]
         self.assertIn(10, z + [10]); self.assertEqual(max(set(a), key=a.count), 18)
 
-    def test_stage_off_all_ones_in_bd(self):
-        self.assertIn('0x1FF', open(os.path.join(ROOT, 'esphome/components/hrv21_bus/hrv21_bus.cpp')).read())
+    def test_saved_heat_uses_constant_efficiency(self):
+        # Geraetewert = eta_fest * 0,34 * m3/h * (Abluft mit Zehnteln - Aussenluft), Aussenluft auf ganze Grad gerundet
+        flow, n = {1: 70, 2: 90, 3: 130, 4: 170}, 0
+        for path in (SESSION, SESSION2):
+            seen, cur = {}, {}
+            for t, a, d in h.load_session(path)['frames']:
+                v = 255 - (int(d, 2) & 255)
+                if a == 0xA2 and all(k in cur for k in (0xA0, 0xA6, 0xBA, 0xBD)):
+                    key = (cur[0xBD] & 7, cur[0xA6], cur[0xBA], cur[0xA0] * 256 + v)
+                    seen[key] = seen.get(key, 0) + 1
+                cur[a] = v
+            for (st, out, ba, w), c in seen.items():
+                if c >= 3 and w and st in flow:
+                    n += c
+                    self.assertAlmostEqual(4.7 + ba / 10 - w / (0.34 * flow[st] * 0.87), out, delta=0.55)
+        self.assertGreater(n, 400)
 
     def test_values_command_runs(self):
         out = run(h.cmd_values, [SESSION, '--from', '634', '--to', '643'])
@@ -194,7 +208,7 @@ class CppConsistency(unittest.TestCase):
             self.assertEqual(self.table(name), exp, name)
 
     def test_stage_bd_formula_in_cpp(self):
-        self.assertIn('val_(data) - 136', self.cpp())
+        self.assertIn('(v & 0xD8) == 0x88', self.cpp())
 
     def test_known_addresses(self):
         m = re.search(r'KNOWN_ADDR\[26\] = \{([^}]*)\}', self.cpp(), re.S)

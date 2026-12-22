@@ -124,22 +124,22 @@ Nachgerechnet an `captures/` und der Sitzung `session_20261221_2150.jsonl` (Prü
 
 | Größe | Register | Formel | Beleg | Status |
 |---|---|---|---|---|
-| Lüftungsstufe 1–4 | `0xBD` | `val − 136` | `stufe_a..d`, Sitzung | gesichert |
+| Lüftungsstufe 1–4 | `0xBD` | `val & 7`, 0 = aus, Wert 32 = Automatik | `stufe_a..d`, zwei Sitzungen | Stufe gesichert, Aus und Auto je 1 Sitzung |
 | Zuluft-Sollwert | `0xB7` | `10 + val/10` °C | 7 Punkte, Sitzung (19 → 20 → 19) | gesichert |
 | Abluft-Drehzahl | `0xB4` (hi), `0xB6` (lo) | `val(B4)·256 + val(B6)` | Display 1945, Bus 1935–1955 (B6 fehlt im kurzen Zyklus, davor gehalten); Stufen 1–4: ca. 1830 / 2050 / 2430 / 2770 | **1 Punkt**, plausibel |
 | Zuluft-Drehzahl | `0xB0` (hi), `0xB2` (lo) | `val(B0)·256 + val(B2)` | Display 1580, Bus 1577–1592; Stufen 1–4: ca. 1570 / 1670 / 1995 / 2340 | **1 Punkt**, plausibel |
 | Außenlufttemperatur (vermutlich) | `0xA6` | `val` in °C | Bus 10 in der Sitzung, am Display Z2 als „Zuluft 10“ notiert; 12–13 am 20.12., 8 am 22.12. | **Zuordnung widersprüchlich**, mittlere bis hohe Konfidenz für Außenluft, siehe unten |
 | Ablufttemperatur (Kandidat) | `0xAC` | `val` in °C | Display Z2: 18, Bus 18 (21.12.). Standardanzeige 18,3 am 20.12., Bus 18; laut Anleitung S. 27 zeigt sie dort die Ablufttemperatur | 2 Ablesungen, aber beide bei 18 |
-| Eingesparte Heizleistung (sehr wahrscheinlich) | `0xA0` (hi), `0xA2` (lo) | `val(A0)·256 + val(A2)` in W | proportional zu Luftmenge **und** Temperaturhub, siehe unten; früher als „Luftmengen-Vorgabe“ geführt | mittlere bis hohe Konfidenz, Ablesung am Display (Info-Seite) fehlt |
+| Eingesparte Heizleistung (vom Gerät geschätzt) | `0xA0` (hi), `0xA2` (lo) | `val(A0)·256 + val(A2)` in W | proportional zu Luftmenge **und** Temperaturhub, siehe unten; früher als „Luftmengen-Vorgabe“ geführt | gesichert: Display 159, Bus 159 (22.12.) |
 | Zulufttemperatur (Kandidat) | `0xA8` oder `0xAA` | `val` in °C | 18 am 20.12., 17 am 21.12., 16 am 22.12., ohne Ablesung am Display | niedrige bis mittlere Konfidenz; auch zweiter Wert der Abluftseite möglich |
 | Ablufttemperatur mit Zehnteln (Kandidat) | `0xBA` | `4,7 + val/10` °C | an 18,3 °C (Display, 20.12.) angepasst; passt danach an vier Zeitpunkten zu `0xAC`, siehe unten | mittlere Konfidenz, **1 Displaypunkt** |
-| `0xBC` | – | – | kommt und geht in Blöcken | nicht Filterwarnung |
+| Meldung „Abluftfilter wechseln“ (Kandidat) | `0xBC` | im Zyklus vorhanden | siehe Sitzung vom 2026-12-22 | mittlere bis hohe Konfidenz |
 
 **Plausibilität am 2026-12-22, ca. 09:25 (ohne Ablesung am Display):** `0xAC` = 16 bei Raumtemperaturen von 16,5–18 °C nach der Nachtabsenkung (Vorabend: 18). `0xA6` = 8 bei ca. 5–6 °C außen. Das stützt beide Zuordnungen, ersetzt aber keinen zweiten Displaypunkt.
 
 **`0xA6` ist vermutlich die angesaugte Außenluft vor dem Wärmetauscher** (mittlere bis hohe Konfidenz), obwohl in der Sitzung zu Z2 „Zuluft 10“ notiert wurde. Z2 hat laut Anleitung drei Zeilen: Frischluft, Ablufttemp., Zulufttemp.; „Frischluft“ wurde nicht notiert. Der Wert liegt nahe an der Außentemperatur und weit unter der Abluft. Hinter einem arbeitenden Wärmetauscher wäre er deutlich höher. Test: Verlauf von `0xA6` über einige Tage gegen einen Außenfühler legen. Einen Wirkungsgrad daraus nur als vorläufig ausgeben.
 
-**`0xA0`/`0xA2` = eingesparte Heizleistung in Watt:** Der Wert folgt `0,34 · Luftmenge · (Zuluft − Außenluft)`. Bei Stufenwechseln ändert er sich genau im Verhältnis der Luftmengen, zwischen den Tagen mit den Temperaturen.
+**`0xA0`/`0xA2` = eingesparte Heizleistung in Watt:** *(Korrigiert: Das Gerät nutzt nicht die Zuluft, sondern einen festen Wirkungsgrad, siehe „Sitzung vom 2026-12-22“.)* Der Wert folgt scheinbar `0,34 · Luftmenge · (Zuluft − Außenluft)`. Bei Stufenwechseln ändert er sich genau im Verhältnis der Luftmengen, zwischen den Tagen mit den Temperaturen.
 
 | Zeitpunkt | Wert | Wert / (0,34 · m³/h) | `0xAA` − `0xA6` | `0xAC` − `0xA6` |
 |---|---|---|---|---|
@@ -188,11 +188,20 @@ Quelle: Installations- und Wartungsanleitung Logavent HRV21 V2/31/41, 6 720 649 
 
 `captures/session_20261222_2048.jsonl` (T480, abends), 5658 Frames, 480 s.
 
-- **Aus** (391–436 s): `0xBD`, `0xB0`, `0xB4` werden `111111111`, Drehzahlen laufen auf 0 und beim Einschalten wieder hoch, `0xA0/A2`-Wert 0. Die ESPHome-Komponente meldet Stufe 0 (nur 1 Sitzung).
-- **Auto** (ca. 283–340 s): `0xB9` zeigt die Stufe-2-Muster, `0xBD` passt nicht zur Formel (`val − 136` = 34). **Hypothese:** 34 = 32 + 2, also ein Auto-Bit plus Stufe 2, ungeprüft. Drehzahlen wie in `stufe_b` (ca. 2020–2040 / 1660), `0xB7` zeigt 18,0 °C statt 19 (Display nicht notiert, Deutung offen).
-- **Z2:** Eingabe `10 18 --`: Bus `0xA6` = 10, `0xAC` = 18 (zur Zuordnung von `0xA6` siehe oben: vermutlich Außenluft, „Frischluft“ ist die erste Zeile von Z2).
-- **`0xBC`** ist nur von 28 bis 285 s im Zyklus, danach nicht mehr, auch nicht bei Manuell, Aus oder An. In der Sitzung vom 21.12. war sie dagegen von 404 s bis zum Ende durchgehend da, auch in der Fachmannebene. Es ändert sich weder bei der PIN-Eingabe noch bei den Temperaturseiten etwas an `0xBC`. Auslöser offen.
+- **Eingesparte Heizleistung bestätigt:** Anzeige 159, Bus `0xA0`/`0xA2` = 159 im selben Zeitraum. Zuordnung gesichert (1 Displaypunkt mit exaktem Treffer, dazu Skalierung mit der Luftmenge).
+- **`0xBD` ist ein Bitfeld:** `1 0 A 0 1 s s s`, `s` = Stufe 1–4, `A` (Wert 32) = Automatik. Auto lieferte 170 = 136 + 32 + 2. Stufe 2 belegen gleichzeitig `0xB9`, `0xAB`, `0xAF`, die Drehzahlen und die Heizleistung (155 · 90/70 = 199, gemessen 199). Auto-Bit: hohe Konfidenz, aber nur 1 Sitzung und 1 Stufe.
+- **Aus:** `0xBD` = 0, Heizleistung 0, Drehzahlen laufen auf 0. `0xB9` bleibt auf dem letzten Stufenwert stehen und darf deshalb nicht als zweite Stufenquelle dienen.
+- **Sollwert im Automatikbetrieb:** `0xB7` = 18,0 °C statt 19,0. Vermutlich gilt dort die Temperatur des Zeitprogramms (mittlere Konfidenz).
+- **`0xBB` = Fachmannebene (hohe Konfidenz):** 159 im Normalbetrieb, 31 (Bit 7 = 0) ab der PIN-Eingabe, zurück auf 159 beim Verlassen (t = 179 und 252 s). Am 21.12. wechselte der Wert ebenso kurz vor den Fachmann-Seiten (t = 531 s).
+- **Z2:** notiert `10 18 --`, in der Reihenfolge Frischluft, Abluft, Zuluft. Damit ist `0xA6` = Frischluft (Außenluft) durch das Display gestützt (hohe Konfidenz). Für Zuluft zeigte das Display **keinen Wert**. Was `0xA8`/`0xAA` (17) messen, ist damit wieder offen.
+- **`0xBC` = Meldung „Abluftfilter wechseln“ (wieder Kandidat, mittlere bis hohe Konfidenz).** Mit `0xBC` stand die Meldung im Display (Ruhe, 36–75 s), am Ende ohne `0xBC` war sie weg. `0xBC` verschwand beim Wechsel auf Automatik, am 21.12. beim kurzen Ausschalten (t = 186 s: `0xBD` = 0, Heizleistung 0, Drehzahlen fallen) und kam dort nach rund 220 s wieder. Das passt zu einer Meldung, die nach einer Betriebsänderung neu bewertet wird. `0xBE` wechselt mit (175 mit, 191 ohne; Bit 4). Dagegen spricht nur eine Erinnerung vom 21.12., nach der die Meldung auch ohne `0xBC` an war. Test: Verlauf von `0xBC` mit der Anzeige vergleichen, vor und nach dem Filterwechsel.
+- **Verworfene Frames:** 31 von rund 5690 (0,5 %), alle zu Recht. Auch die fünf mit Padding `11` hatten falsche Werte: `0xB8` 120 statt 123, `0xAC` 1 statt 18, `0xB0` 0 zwischen 2 und 3, zweimal die nicht existierende Adresse `0xBF`.
 
+### Das Gerät rechnet die Heizleistung mit festem Wirkungsgrad
+
+`W = 0,34 · m³/h · η · (Abluft mit Zehnteln − Außenluft)` mit **konstantem η ≈ 0,87–0,88** erklärt alle 548 geprüften Zeitpunkte aus beiden Sitzungen und den `.sr`-Dateien, die Außenluft jeweils auf ±0,5 K gerundet (Prüfung: `test_saved_heat_uses_constant_efficiency`). Der Wert ändert sich in Schritten von 2 W, zeitgleich mit 0,1 K in `0xBA` (0,34 · 70 · 0,1 · 0,88 = 2,1 W). Das Herstellermaximum ist 88 %. Konfidenz: hoch, dass η fest ist; mittel für den genauen Wert, weil er vom Versatz 4,7 in `0xBA` abhängt.
+
+**Folge:** Aus `0xA0`/`0xA2` lässt sich **kein Wirkungsgrad messen**, die Rechnung liefert nur die Konstante des Geräts zurück. Die Leistung ist eine Schätzung des Geräts. Ein echter Wirkungsgrad braucht eine gemessene Zulufttemperatur. Zugleich stützt das `0xBA` als Abluft mit Zehnteln deutlich.
 
 ## Hypothesen (mittlere Konfidenz, nicht gesichert)
 
