@@ -90,6 +90,15 @@ class Component(unittest.TestCase):
         self.assertEqual(res['stage'], [1, 2, 1, 0, 1])
         self.assertEqual(res['auto'], [0, 1, 0])
 
+    def test_implausible_power_is_dropped(self):
+        # 0xA0 = 161 kam am 22.12. mehrfach bis HA durch (41 kW): zwei Fehler in drei Zyklen schlagen den Median
+        d9 = lambda v: format(0x100 | (255 - v), '09b')
+        fr, t = [], 1.0
+        for hi in (0, 0, 0, 161, 161, 161, 0, 0, 1):
+            fr += [(t, 0xA2, d9(163)), (t + 0.08, 0xA0, d9(hi))]
+            t += 2
+        self.assertEqual(self.replay(frame_lines(fr))['airflow_raw'], [163])
+
     def test_rpm_range(self):
         self.assertTrue(all(800 < v < 2500 for v in self.ses['supply_rpm'] + self.ses['exhaust_rpm']))
         self.assertTrue(1550 < self.ses['supply_rpm'][-1] < 1620)
