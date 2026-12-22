@@ -9,10 +9,15 @@ Reihenfolge ist Absicht. Neue Mitschnitte unter `captures/` ablegen (kurz, 5 s p
 - Dateiname und Notiz je Capture: Seite, angezeigter Wert, Uhrzeit.
 - Auswertung: Adressliste je Seite mit einem Ruhe-Capture vergleichen (`hrv_decode.py diff RUHE SEITE`). Gesucht werden **neue Adressen oder geänderte Werte** gegenüber Ruhe.
 
-## b) Zweiter und dritter Skalenpunkt für 0xBA
+## b) Zweiter Displaypunkt für die Temperaturen (0xA6, 0xAC)
 
-- Bisher 1 gesicherter Punkt (375 ↔ 18,3 °C). Für eine lineare Skala sind **mindestens 3 Punkte** nötig.
-- Mitschnitt jeweils bei **deutlich anderer** Anzeigetemperatur (z. B. morgens und mittags, Abluft bei geöffnetem Fenster nur, wenn das für die Anlage unkritisch ist) mit Notiz des angezeigten Werts und der Uhrzeit.
+- Seite Z2 ablesen, wenn die Werte deutlich von den ersten (Zuluft 10, Abluft 18) abweichen, und mit `supply_temp`/`exhaust_temp` in HA vergleichen.
+- `0xA6` über einige Tage gegen einen Außenfühler legen: Läuft er mit, ist es die angesaugte Außenluft.
+- `0xBA` ist nicht mehr als Abluft geführt, Bedeutung offen.
+
+## b2) Kurzer Polling-Zyklus
+
+- Bedienteil mindestens 1 Stunde nicht berühren, dann in der Diagnose `short`, `full` und `b6gap` ablesen. Danach den Timeout der Abluft-Drehzahl festlegen.
 
 ## c) Pegel von D1 messen (vor Dauerbetrieb am ESP)
 

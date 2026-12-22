@@ -92,7 +92,7 @@ Gleichbedeutend: invertiertes Byte = 5·(T−10), also 0…100 für 10…30 °C 
 
 - Bedeutung der 9 Datenbits der meisten Adressen (Zahlenwert? Bitfeld?). Prüfsumme: keine gefunden, nicht ausgeschlossen.
 - Ursache der 4 Frames mit Padding ≠ `11`.
-- Temperaturen (Ab‑/Zuluft, Außen) und Drehzahlen (Menü Z1/Z2 an der Fachmannebene, PIN nötig): welche Adressen?
+- Temperaturen: zweiter Displaypunkt (Z2) für `0xA6` und `0xAC`. Drehzahlen: siehe „Zahlenformat und dekodierte Register“.
 - Schreibrichtung: Kann man Stufe/Soll vom ESP aus **senden**? Dafür muss geklärt werden, wer den Takt (D0) treibt und wer D1. *Nicht untersucht*, Eingriff am Bus mit Vorsicht (12‑V‑Versorgung vom Gerät, Pegel 3,3 V).
 
 ## Beobachtungen aus der ESP-Sitzung vom 2026-12-21 (`captures/session_20261221_2150.jsonl`, ca. 13 min)
@@ -116,7 +116,7 @@ Frames stammen vom ESP (D0-Adressbit geprüft, ohne Padding). Einzelne Lesefehle
 
 Nachgerechnet an `captures/` und der Sitzung `session_20261221_2150.jsonl` (Prüfung: `tests/test_hrv_decode.py`, Befehl `hrv_decode.py values`).
 
-- **Wert eines Registers:** `val(Adresse) = 255 − (niedrige 8 der 9 Datenbits)`, also invertiert. **Datenbit 8 (MSB der 9 Datenbits) ist in 9106 von 9113 Frames 1**, Bedeutung offen (7 Ausnahmen, vermutlich Lesefehler).
+- **Wert eines Registers:** `val(Adresse) = 255 − (niedrige 8 der 9 Datenbits)`, also invertiert. **Datenbit 8 (MSB der 9 Datenbits) ist in 9106 von 9113 Frames 1**, Bedeutung offen (7 Ausnahmen, vermutlich Lesefehler). Am ESP wurde ein solcher Fall beobachtet: `0xA8` = 247 (`011110111`) statt 495 (`111101111`), also um ein Bit verrutscht. Die Komponente verwirft Frames mit Bit 8 = 0.
 - **16-Bit-Zahlen** liegen auf zwei Adressen (Hi- und Lo-Byte), die im Polling-Zyklus **direkt hintereinander** kommen: `val(hi)·256 + val(lo)`. Hi und Lo dürfen nur aus **demselben Zyklus** kombiniert werden; sonst entstehen Sprünge um 256 beim Byte-Überlauf. Die früheren „Ausreißer“ in 0xB6 (z. B. 279 → 490) waren solche **Überläufe des Lo-Bytes**, keine Lesefehler.
 - Die alte Sollwertformel (`305 − 5·T` auf den ersten 8 Datenbits) ist **identisch** zu `10 + val/10`: dieselben 7 Punkte, kein Widerspruch.
 
@@ -132,6 +132,12 @@ Nachgerechnet an `captures/` und der Sitzung `session_20261221_2150.jsonl` (Prü
 | `0xA8`, `0xAA` | – | `val` | 18 am 20.12., 17 am 21.12. | nicht zugeordnet (Temperaturen?) |
 | `0xBA` | – | – | driftet langsam (373–381) | **Bedeutung offen**, nicht Abluft |
 | `0xBC` | – | – | kommt und geht in Blöcken | nicht Filterwarnung |
+
+**Plausibilität am 2026-12-22, ca. 09:25 (ohne Ablesung am Display):** `0xAC` = 16 bei Raumtemperaturen von 16,5–18 °C nach der Nachtabsenkung (Vorabend: 18). `0xA6` = 8 bei ca. 5–6 °C außen. Das stützt beide Zuordnungen, ersetzt aber keinen zweiten Displaypunkt.
+
+**`0xA6` ist vermutlich die angesaugte Außenluft vor dem Wärmetauscher** (mittlere Konfidenz), obwohl das Display „Zuluft“ schreibt: Der Wert liegt nahe an der Außentemperatur und weit unter der Abluft. Hinter einem arbeitenden Wärmetauscher wäre er deutlich höher. Test: Verlauf von `0xA6` über einige Tage gegen einen Außenfühler legen. Bis dahin keinen Wirkungsgrad daraus rechnen.
+
+**Kurzer Polling-Zyklus:** Aus den Zählern am ESP geschätzt, ist der kurze Zyklus ohne `0xB6` vermutlich der Normalfall (mittlere Konfidenz). In der Sitzung lagen zwischen zwei `0xB6`-Frames höchstens 44 s (ab t = 603 s). Die Diagnosefelder `short`, `full` und `b6gap` sollen das klären; der Timeout der Abluft-Drehzahl (10 min) wird erst danach angepasst.
 
 Zuvor als Hypothese geführt und damit **überholt**: `0xB2` = Abluft-Drehzahl (richtig: Lo-Byte der **Zuluft**-Drehzahl), `0xB6` = Zuluft (richtig: Lo-Byte der **Abluft**), Faktoren 4,2 und 4,4, `0xBA` als Ablufttemperatur, `0xB2`/`0xB6` als Uhrzeit.
 

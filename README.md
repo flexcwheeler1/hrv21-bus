@@ -52,7 +52,7 @@ Nur Python 3, keine Zusatzpakete. Die `.sr`-Dateien lassen sich auch mit [PulseV
 
 - Du hast eine HRV21 (oder ein baugleiches Gerät)? Ein Mitschnitt mit einem 8‑€‑Logic‑Analyzer hilft: siehe [CONTRIBUTING.md](CONTRIBUTING.md).
 - Anschluss am Gerät und ESP-Verdrahtung: [docs/connecting.md](docs/connecting.md).
-- ESPHome-Entwurf: [esphome/](esphome/) (ungetestet, siehe dortige README).
+- ESPHome-Komponente: [esphome/](esphome/) (experimentell, läuft an einer HRV21).
 
 ## Lizenz
 
