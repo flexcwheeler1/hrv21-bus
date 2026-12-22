@@ -197,6 +197,28 @@ Quelle: Installations- und Wartungsanleitung Logavent HRV21 V2/31/41, 6 720 649 
 - **`0xBC` = Meldung „Abluftfilter wechseln“ (hohe Konfidenz, endgültiger Beleg durch Filterwechsel steht aus).** Mit `0xBC` stand die Meldung im Display (Ruhe, 36–75 s), am Ende ohne `0xBC` war sie weg. `0xBC` verschwand beim Wechsel auf Automatik, am 21.12. beim kurzen Ausschalten (t = 186 s: `0xBD` = 0, Heizleistung 0, Drehzahlen fallen) und kam dort bei t = 404 s wieder, **rund 120 s nach der letzten Stufenänderung** (zurück auf Stufe 1 bei t = 284 s). Am 22.12. war sie laut HA-Verlauf um 20:57 Uhr wieder da, 1 bis 2 Minuten nach dem Einschalten um 20:55:46. Beides passt zu einer Meldung, die nach etwa 2 Minuten gleichmäßigem Betrieb neu bewertet wird. Auch der Nutzer kennt die Displaymeldung so: Sie kommt nach ein paar Minuten zurück. `0xBE` wechselt mit (175 mit, 191 ohne; Bit 4). Dagegen spricht nur eine Erinnerung vom 21.12., nach der die Meldung auch ohne `0xBC` an war. Test: Verlauf von `0xBC` mit der Anzeige vergleichen, vor und nach dem Filterwechsel.
 - **Verworfene Frames:** 31 von rund 5690 (0,5 %), alle zu Recht. Auch die fünf mit Padding `11` hatten falsche Werte: `0xB8` 120 statt 123, `0xAC` 1 statt 18, `0xB0` 0 zwischen 2 und 3, zweimal die nicht existierende Adresse `0xBF`.
 
+### `0xA9`/`0xAB` und `0xAD`/`0xAF`: vermutlich Bezugsdrehzahlen des Filterabgleichs
+
+Als 16-Bit-Paare (`val(hi)·256 + val(lo)`) gelesen, hängen die Werte nur von der Stufe ab und sind über alle Mitschnitte gleich:
+
+| Stufe | `A9:AB` | `AD:AF` | Abluft gemessen, ca. | Zuluft gemessen, ca. |
+|---|---|---|---|---|
+| 1 | 1361 | 1453 | 1830–1945 | 1570–1580 |
+| 2 | 1456 | 1455 | 2050 | 1670 |
+| 3 | 1861 | 1779 | 2430 | 1995 |
+| 4 | 1861 | 1779 | 2770 | 2340 |
+
+Der Filterabgleich P14 nimmt die Drehzahlen nur für LS1 bis LS3 auf, für LS4 gibt es keinen (Anleitung S. 34). Dazu passt, dass Stufe 4 die Werte von Stufe 3 zeigt. **Hypothese (mittlere bis hohe Konfidenz):** gespeicherte Bezugsdrehzahlen der beiden Gebläse. Offen: welches Paar zu welchem Gebläse gehört, und ab welcher Abweichung das Gerät meldet. Test: Werte nach einem neuen Filterabgleich vergleichen.
+
+### Registerbilanz (26 Adressen, Stand 2026-12-22 abends)
+
+| Stand | Anzahl | Adressen |
+|---|---|---|
+| geklärt (gesichert oder hohe Konfidenz) | 14 (54 %) | `A0 A2 A6 AC B0 B2 B4 B6 B7 B9 BA BB BC BD` |
+| teilweise geklärt | 5 (19 %) | `A9 AB AD AF` (siehe oben), `BE` (wechselt mit `0xBC`, übrige Bits offen) |
+| offen, mit Inhalt | 3 (12 %) | `A8`, `AA` (16–18, vermutlich Temperaturen), `B8` (konstant 123) |
+| offen, immer 0 | 4 (15 %) | `A4 A7 AE B1` |
+
 ### Das Gerät rechnet die Heizleistung mit festem Wirkungsgrad
 
 `W = 0,34 · m³/h · η · (Abluft mit Zehnteln − Außenluft)` mit **konstantem η ≈ 0,87–0,88** erklärt alle 548 geprüften Zeitpunkte aus beiden Sitzungen und den `.sr`-Dateien, die Außenluft jeweils auf ±0,5 K gerundet (Prüfung: `test_saved_heat_uses_constant_efficiency`). Der Wert ändert sich in Schritten von 2 W, zeitgleich mit 0,1 K in `0xBA` (0,34 · 70 · 0,1 · 0,88 = 2,1 W). Das Herstellermaximum ist 88 %. Konfidenz: hoch, dass η fest ist; mittel für den genauen Wert, weil er vom Versatz 4,7 in `0xBA` abhängt.
