@@ -21,7 +21,7 @@ python3 -I tests/test_hrv_decode.py       # Python-Decoder
 python3 -I tests/test_cpp_component.py    # C++-Code der ESPHome-Komponente, braucht einen C++-Compiler
 ```
 
-Prüft auf den Mitschnitten in `captures/`: Stufenfolgen (`stufe_a..d`), Sollwertformel, Padding- und D0-Zahlen (763 / 759 / 757), Polling-Zyklus (25 Adressen), die neuen Analysebefehle und dass die Tabellen der ESPHome-Komponente (`STAGE_BD`, `STAGE_B9`, bekannte Adressen, 0xBC-Datenbits) zum Python-Decoder passen.
+Prüft auf den Mitschnitten in `captures/`: Stufenfolgen (`stufe_a..d`), Sollwertformel, Padding- und D0-Zahlen (779 / 775 / 773), Polling-Zyklus (25 Adressen), die neuen Analysebefehle und dass die Tabellen der ESPHome-Komponente (`STAGE_BD`, `STAGE_B9`, bekannte Adressen, 0xBC-Datenbits) zum Python-Decoder passen.
 `test_cpp_component.py` übersetzt `hrv21_bus.cpp` gegen einen kleinen ESPHome-Ersatz (`tests/cpp_stub/`) und spielt die Sitzung sowie echte Flanken aus `04_stufe1_konstant_22s.sr` ein. Das ersetzt weder `esphome compile` noch den Test auf dem ESP. Die Sollwert-Mitschnitte (`p*`, `s*`) und `filter_an` liegen noch nicht im Repo, deshalb sind Sollwert und 0xBC nur über die Formel bzw. die Konstanten abgesichert.
 
 ## Einrichten auf dem Mac

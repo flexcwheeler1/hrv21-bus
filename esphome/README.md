@@ -46,7 +46,7 @@ Zum Testen ohne GitHub: Den Ordner `components/hrv21_bus/` neben die YAML legen 
 ## So funktioniert es
 
 - Zwei GPIO-Interrupts (beide Flanken) schreiben Zeitstempel (µs) in einen Ringpuffer.
-- Eine Pause von mindestens 8 Einheiten (5,66 ms) auf D0, gefolgt von einer steigenden Flanke, startet einen Frame. Basiseinheit U = 0,7075 ms.
+- Ein Frame startet mit der steigenden D0-Flanke nach einer Pause von mindestens 4,5 Einheiten, oder nach genau 42 D0-Runs, falls die Pause kürzer war (bis herab zu 3 Einheiten). Basiseinheit U = 0,7075 ms.
 - D1 wird bei 7,5 + 4·j Einheiten nach Frame-Start abgetastet (j = 0…18). Die ersten 8 Bit sind die Adresse, dann 9 Datenbits und 2 Padding-Bits (`11`).
 - Details und Befunde: [../docs/protocol.md](../docs/protocol.md).
 

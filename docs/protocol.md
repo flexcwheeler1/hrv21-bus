@@ -16,7 +16,7 @@ Stand: 2026-12-21. **Alles hier ist aus Mitschnitten abgeleitet, nicht aus Herst
 ## Zeitraster (sicher)
 
 - Basiseinheit **U = 0,7075 ms** (≈ 1413 Hz). Alle Pulsbreiten sind Vielfache davon.
-- Frame alle ≈ 86 ms (≈ 11,6 Frames/s), Dauer 83 U ≈ 58,7 ms, danach Pause (variiert, 22–63 U).
+- Frame alle ≈ 86 ms (≈ 11,6 Frames/s), Dauer 83 U ≈ 58,7 ms, danach Pause (variiert, meist 22–64 U, vereinzelt nur 3–9 U).
 - Kein UART: Standard-UART-Parameter (7/8 Bit, N/E/O, 1/2 Stop, normal/invertiert) passen weder auf D0 noch D1.
 
 ## Frameaufbau (sicher)
@@ -25,18 +25,18 @@ Nachgerechnet mit `python3 -I tools/hrv_decode.py check captures/*.sr` (siehe un
 
 - **D1** (Ruhepegel high): Der D1-Burst beginnt **1 U nach D0‑Frame‑Start**. Danach 19 Bit‑Zellen à 4 U, ab Einheit 8 nach Frame‑Start ausgerichtet; Abtastung in der Zellmitte bei **t = 7,5 + 4·j U** (j = 0..18). Flanken driften später im Frame um bis zu 1 U, deshalb vor der Zellmitte abtasten (7,5 statt 8,5).
 - Die 19 Bits sind **8 Bit Adresse (MSB zuerst) + 9 Bit Daten + 2 Padding-Bits**.
-- **Padding = `11`** in 759 von 763 Frames (7 Dateien mit aktivem D1; `01_erste_aufnahme` wird übersprungen, weil D1 dort inaktiv war; zählt man sie mit, sind es 869 von 873). Die 4 Abweichungen sind **nicht erklärt** (Vermutung: Abtast-Drift oder gestörter Frame, nicht getestet). Eine davon hat zudem eine unbekannte Adresse (0x50).
+- **Padding = `11`** in 775 von 779 Frames (7 Dateien mit aktivem D1; `01_erste_aufnahme` wird übersprungen, weil D1 dort inaktiv war; zählt man sie mit, sind es 889 von 893; mit der alten Frame-Erkennung waren es 759 von 763). Die 4 Abweichungen sind **nicht erklärt** (Vermutung: Abtast-Drift oder gestörter Frame, nicht getestet). Eine davon hat zudem eine unbekannte Adresse (0x50).
 - **Frühere Doku sprach von 11 Datenbits.** Das waren 9 Daten + 2 Padding-Bits. Die Wertetabellen unten sind weiter in der 11-Bit-Schreibweise angegeben (die letzten zwei Bits sind das Padding).
 - **Prüfsumme: keine gefunden.** Belegt sind nur konstante Padding-Bits und negative lineare bzw. Paritätstests. Eine nichtlineare Prüfsumme innerhalb der 9 Datenbits ist damit **nicht ausgeschlossen**.
 
 ## D0 (sicher)
 
-- D0 (Ruhepegel low): Frame-Start = Anstieg nach einer Pause ≥ 8 U. Danach rund 42 Runs (Hoch-/Tiefphasen) bis zum Frame-Ende; Header `11000110`, anschließend Slots à 4 U (`1110`).
+- D0 (Ruhepegel low): Frame-Start = Anstieg nach einer Pause ≥ 4,5 U **oder** genau 42 Runs nach dem letzten Start. Die Pause schwankt von **3 U** bis über 60 U, Low-Phasen im Frame dauern höchstens 3 U; eine feste Pausenschwelle allein reicht deshalb nicht. Danach 42 Runs (Hoch-/Tiefphasen) bis zum Frame-Ende; Header `11000110`, anschließend Slots à 4 U (`1110`).
 - **D0 trägt genau ein variables Bit: das niedrigste Adressbit (gerade/ungerade).** Es steckt in zwei High-Pulsbreiten pro Frame (Run-Index ab Frame-Start, Run 0 = erster High-Run):
   - **Run 20:** 4 U bei gerader Adresse, 3 U bei ungerader.
   - **Run 36:** 2 U bei gerader Adresse, 3 U bei ungerader.
 - Alle anderen D0-Runs sind konstant. Der letzte Run (Pause) schwankt und ist Rauschen.
-- Prüfung: Bei den 757 plausiblen Frames (Padding `11`, Adresse unter den 25 bekannten) stimmt die Regel in **757 von 757**. Über alle 763 Frames sind es 759, die 4 Ausnahmen sind Störframes (unbekannte Adresse oder Padding ≠ `11`). „100 %“ gilt also nur für die gefilterten Frames.
+- Prüfung: Bei den 773 plausiblen Frames (Padding `11`, Adresse unter den 25 bekannten) stimmt die Regel in **773 von 773**. Über alle 779 Frames sind es 775, die 4 Ausnahmen sind Störframes (unbekannte Adresse oder Padding ≠ `11`). „100 %“ gilt also nur für die gefilterten Frames.
 - Das ist **nur ein Zusammenhang in den Pulsbreiten**. Es heißt nicht, dass es eine Parität ist, dass das Gerät antwortet oder dass der Bus bidirektional ist.
 
 ## Prüfkommando
@@ -137,7 +137,13 @@ Nachgerechnet an `captures/` und der Sitzung `session_20261221_2150.jsonl` (Prü
 
 **`0xA6` ist vermutlich die angesaugte Außenluft vor dem Wärmetauscher** (mittlere Konfidenz), obwohl das Display „Zuluft“ schreibt: Der Wert liegt nahe an der Außentemperatur und weit unter der Abluft. Hinter einem arbeitenden Wärmetauscher wäre er deutlich höher. Test: Verlauf von `0xA6` über einige Tage gegen einen Außenfühler legen. Bis dahin keinen Wirkungsgrad daraus rechnen.
 
-**Kurzer Polling-Zyklus:** Aus den Zählern am ESP geschätzt, ist der kurze Zyklus ohne `0xB6` vermutlich der Normalfall (mittlere Konfidenz). In der Sitzung lagen zwischen zwei `0xB6`-Frames höchstens 44 s (ab t = 603 s). Die Diagnosefelder `short`, `full` und `b6gap` sollen das klären; der Timeout der Abluft-Drehzahl (10 min) wird erst danach angepasst.
+**Kurzer Polling-Zyklus: vermutlich ein Decoderfehler, kein Gerätezustand** (mittlere bis hohe Konfidenz, Bestätigung am ESP steht aus). Bis 2026-12-22 verlangte der Decoder eine Pause ≥ 8 U vor jedem Frame. Frames mit kürzerer Pause verschmolzen und gingen verloren. Belege:
+
+- In den `.sr`-Mitschnitten kommen Pausen von 3, 6 und 7 U vor. Mit der korrigierten Erkennung sind 16 Frames mehr lesbar, alle 16 mit Padding `11` und passender D0-Regel.
+- In der Sitzung ist die Lücke zwischen `0xBA` und `0xB4` im „kurzen“ Zyklus im Median 597 ms lang. Das entspricht genau den 8 fehlenden Adressen (`AD AF A9 AB B7 B9 B1 B6`) zu je ca. 75 ms: Die Zeit vergeht, nur die Frames fehlen.
+- Am ESP zählte `invalid` (zu viele Flanken) rund 2 Fälle je Zyklus, `no_reply` dagegen 0.
+
+Aussagen oben zu kurzen Zyklen und fehlenden Adressen sind deshalb **unter Vorbehalt** zu lesen, ebenso Schlüsse aus dem Fehlen von `0xBC`. Dass kurze Zyklen fast nur zusammen mit `0xBC` auftraten, passt dazu: Eine Adresse mehr macht den Zyklus dichter.
 
 Zuvor als Hypothese geführt und damit **überholt**: `0xB2` = Abluft-Drehzahl (richtig: Lo-Byte der **Zuluft**-Drehzahl), `0xB6` = Zuluft (richtig: Lo-Byte der **Abluft**), Faktoren 4,2 und 4,4, `0xBA` als Ablufttemperatur, `0xB2`/`0xB6` als Uhrzeit.
 

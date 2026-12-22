@@ -164,6 +164,12 @@ void Hrv21Bus::publish_diag_(uint32_t now) {
 
 void Hrv21Bus::process_(const Edge &e) {
   if (e.pin == 0) {
+    // Nach 42 Runs beginnt der naechste Frame, auch wenn die Pause nur 3 U lang war
+    if (e.level && this->frame_active_ && this->n_d0_ == D0_RUNS && (e.t - this->frame_t0_) >= FRAME_MIN_US) {
+      this->start_frame_(e.t);
+      this->d0_low_ = false;
+      return;
+    }
     if (this->frame_active_ && this->n_d0_ < MAX_D0_EDGES)
       this->d0_t_[this->n_d0_++] = e.t;
     if (!e.level) {

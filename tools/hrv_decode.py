@@ -70,8 +70,11 @@ def frames_ext(path, off=SAMPLE_OFF):
     b0, b1 = channel(d, 0), channel(d, 1)
     runs = [(b0[m.start()], m.end() - m.start(), m.start())
             for m in re.finditer(rb'\x00+|\x01+', b0)]
-    kidx = [k + 1 for k, (v, l, t) in enumerate(runs)
-            if v == 0 and l >= 8 * U and k + 1 < len(runs)]
+    # Frame-Start: nach einer Pause >= 4,5 U, oder genau 42 Runs nach dem letzten Start (Pause nur 3 U)
+    kidx = []
+    for k, (v, l, t) in enumerate(runs[:-1]):
+        if v == 0 and (l >= 4.5 * U or (kidx and k + 1 - kidx[-1] == 42 and runs[k + 1][2] - runs[kidx[-1]][2] >= 80 * U)):
+            kidx.append(k + 1)
     out = []
     n = len(d)
     for k in kidx:
