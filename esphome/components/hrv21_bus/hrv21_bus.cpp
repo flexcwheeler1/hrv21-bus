@@ -278,6 +278,8 @@ void Hrv21Bus::update_pair_(Pair &p, uint8_t addr, uint16_t data, uint32_t now) 
     return;
   }
   p.fresh_hi = p.fresh_lo = false;
+  if ((int32_t) p.hi * 256 + p.lo > p.max)
+    return;  // unplausibel: Lesefehler im Hi-Byte
   p.hist[p.pos] = (int32_t) p.hi * 256 + p.lo;
   p.pos = (p.pos + 1) % 3;
   if (p.n < 3)

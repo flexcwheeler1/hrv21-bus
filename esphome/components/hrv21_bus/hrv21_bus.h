@@ -18,9 +18,9 @@ class Hrv21Bus : public Component {
   void set_d0_pin(InternalGPIOPin *pin) { this->d0_pin_ = pin; }
   void set_d1_pin(InternalGPIOPin *pin) { this->d1_pin_ = pin; }
   void add_raw_sensor(uint8_t addr, sensor::Sensor *s) { this->raw_.push_back({addr, s, -1.0f}); }
-  void set_exhaust_rpm_sensor(sensor::Sensor *s) { this->add_pair_(0xB4, 0xB6, s, 30000); }   // hi, lo
-  void set_supply_rpm_sensor(sensor::Sensor *s) { this->add_pair_(0xB0, 0xB2, s, 30000); }
-  void set_airflow_raw_sensor(sensor::Sensor *s) { this->add_pair_(0xA0, 0xA2, s, 0); }       // Kandidat: eingesparte Heizleistung (W), roh
+  void set_exhaust_rpm_sensor(sensor::Sensor *s) { this->add_pair_(0xB4, 0xB6, s, 30000, 5000); }   // hi, lo
+  void set_supply_rpm_sensor(sensor::Sensor *s) { this->add_pair_(0xB0, 0xB2, s, 30000, 5000); }
+  void set_airflow_raw_sensor(sensor::Sensor *s) { this->add_pair_(0xA0, 0xA2, s, 0, 3000); }  // eingesparte Heizleistung (W)
   void set_supply_temp_sensor(sensor::Sensor *s) { this->supply_temp_ = s; }                  // 0xA6, Kandidat
   void set_exhaust_temp_sensor(sensor::Sensor *s) { this->exhaust_temp_ = s; }                // 0xAC, Kandidat
   void set_log_frames(bool v) { this->log_frames_ = v; }
@@ -83,6 +83,7 @@ class Hrv21Bus : public Component {
     uint8_t hi_addr, lo_addr;
     sensor::Sensor *sensor;
     uint32_t rate_ms;  // 0 = nur bei Aenderung, sonst hoechstens alle rate_ms
+    int32_t max;       // groessere Werte sind Lesefehler (z. B. 0xA0 = 161 -> 41 kW), auch der Median laesst zwei davon durch
     uint8_t hi{0}, lo{0};
     uint32_t t_hi{0}, t_lo{0};  // Frame-Start in us
     bool fresh_hi{false}, fresh_lo{false};
@@ -93,8 +94,8 @@ class Hrv21Bus : public Component {
     float last_value{-1.0f};
   };
   std::vector<Pair> pairs_;
-  void add_pair_(uint8_t hi, uint8_t lo, sensor::Sensor *s, uint32_t rate_ms) {
-    this->pairs_.push_back(Pair{hi, lo, s, rate_ms});
+  void add_pair_(uint8_t hi, uint8_t lo, sensor::Sensor *s, uint32_t rate_ms, int32_t max) {
+    this->pairs_.push_back(Pair{hi, lo, s, rate_ms, max});
   }
   void update_pair_(Pair &p, uint8_t addr, uint16_t data, uint32_t now);
   void check_stale_(uint32_t now);
