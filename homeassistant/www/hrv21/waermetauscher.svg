@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1600 1000" role="img" aria-label="Logavent HRV21 mit Kreuz-Gegenstrom-Wärmetauscher">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1070" role="img" aria-label="Logavent HRV21 mit Kreuz-Gegenstrom-Wärmetauscher">
 <!-- SPDX-License-Identifier: MIT - eigene Zeichnung fuer das Repo hrv21-bus (Idee der Uebersicht angelehnt an eine Lueftungskarte, kein Code oder Bild uebernommen) -->
 <defs>
 <linearGradient id="gA" gradientUnits="userSpaceOnUse" x1="260" y1="0" x2="1340" y2="0"><stop offset="0" stop-color="#3b82f6"/><stop offset="1" stop-color="#f59e0b"/></linearGradient>
@@ -11,14 +11,15 @@
 </defs>
 <style>
 text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;fill:#8b95a5;text-anchor:middle}
-.c{font-size:46px} .s{font-size:38px} .h{font-size:52px;font-weight:700}
+.c{font-size:46px} .s{font-size:36px} .h{font-size:52px;font-weight:700} .b{font-size:40px;fill:#e2e8f0}
 </style>
 <!-- Gerät -->
-<rect x="380" y="120" width="840" height="690" rx="36" fill="none" stroke="#8b95a5" stroke-width="6"/>
+<rect x="380" y="120" width="840" height="740" rx="36" fill="none" stroke="#8b95a5" stroke-width="6"/>
 <text class="h" x="800" y="190">Logavent HRV21</text>
 <!-- Wärmetauscher: Raute mit Lamellen -->
 <path d="M800,230 L1030,460 L800,690 L570,460Z" fill="#8b95a5" fill-opacity=".12" stroke="#8b95a5" stroke-width="6"/>
 <g clip-path="url(#dia)" stroke="#8b95a5" stroke-width="2.5" opacity=".45"><line x1="420" y1="200" x2="920" y2="700"/><line x1="448" y1="200" x2="948" y2="700"/><line x1="476" y1="200" x2="976" y2="700"/><line x1="504" y1="200" x2="1004" y2="700"/><line x1="532" y1="200" x2="1032" y2="700"/><line x1="560" y1="200" x2="1060" y2="700"/><line x1="588" y1="200" x2="1088" y2="700"/><line x1="616" y1="200" x2="1116" y2="700"/><line x1="644" y1="200" x2="1144" y2="700"/><line x1="672" y1="200" x2="1172" y2="700"/><line x1="700" y1="200" x2="1200" y2="700"/><line x1="728" y1="200" x2="1228" y2="700"/><line x1="756" y1="200" x2="1256" y2="700"/><line x1="784" y1="200" x2="1284" y2="700"/><line x1="812" y1="200" x2="1312" y2="700"/><line x1="840" y1="200" x2="1340" y2="700"/><line x1="868" y1="200" x2="1368" y2="700"/><line x1="896" y1="200" x2="1396" y2="700"/><line x1="924" y1="200" x2="1424" y2="700"/><line x1="952" y1="200" x2="1452" y2="700"/><line x1="980" y1="200" x2="1480" y2="700"/><line x1="1008" y1="200" x2="1508" y2="700"/><line x1="1036" y1="200" x2="1536" y2="700"/><line x1="1064" y1="200" x2="1564" y2="700"/><line x1="900" y1="200" x2="400" y2="700"/><line x1="928" y1="200" x2="428" y2="700"/><line x1="956" y1="200" x2="456" y2="700"/><line x1="984" y1="200" x2="484" y2="700"/><line x1="1012" y1="200" x2="512" y2="700"/><line x1="1040" y1="200" x2="540" y2="700"/><line x1="1068" y1="200" x2="568" y2="700"/><line x1="1096" y1="200" x2="596" y2="700"/><line x1="1124" y1="200" x2="624" y2="700"/><line x1="1152" y1="200" x2="652" y2="700"/><line x1="1180" y1="200" x2="680" y2="700"/><line x1="1208" y1="200" x2="708" y2="700"/><line x1="1236" y1="200" x2="736" y2="700"/><line x1="1264" y1="200" x2="764" y2="700"/><line x1="1292" y1="200" x2="792" y2="700"/><line x1="1320" y1="200" x2="820" y2="700"/><line x1="1348" y1="200" x2="848" y2="700"/><line x1="1376" y1="200" x2="876" y2="700"/><line x1="1404" y1="200" x2="904" y2="700"/><line x1="1432" y1="200" x2="932" y2="700"/><line x1="1460" y1="200" x2="960" y2="700"/><line x1="1488" y1="200" x2="988" y2="700"/><line x1="1516" y1="200" x2="1016" y2="700"/><line x1="1544" y1="200" x2="1044" y2="700"/></g>
+<text class="s" x="800" y="760">Wärmetauscher</text>
 <!-- Luftwege -->
 <g fill="none" stroke-width="26" stroke-linejoin="round" stroke-linecap="butt">
 <path d="M260,260 H600 L1000,660 H1340" stroke="url(#gA)"/>
@@ -29,26 +30,27 @@ text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;fill:#8b95
 <polygon points="0,-20 36,0 0,20" transform="translate(1270,660)" fill="#f59e0b"/>
 <polygon points="0,-20 36,0 0,20" transform="translate(1270,260) rotate(180)" fill="#ef4444"/>
 <polygon points="0,-20 36,0 0,20" transform="translate(350,660) rotate(180)" fill="#7dd3fc"/>
-<!-- Ventilatoren -->
-<use href="#fan" x="1080" y="660"/><use href="#fan" x="520" y="660"/>
+<!-- Ventilatoren und Einheit der Drehzahl -->
+<use href="#fan" x="1130" y="660"/><use href="#fan" x="470" y="660"/>
+<text class="s" x="1130" y="835">U/min</text><text class="s" x="470" y="835">U/min</text>
 <!-- Außen: Wolke und Sonne -->
 <g stroke="#8b95a5" stroke-width="5" fill="#8b95a5" fill-opacity=".18">
 <circle cx="205" cy="92" r="42" fill="#f59e0b" fill-opacity=".55" stroke="#f59e0b"/>
 <path d="M70,185 a40,40 0 0 1 18,-76 a56,56 0 0 1 106,12 a36,36 0 0 1 -4,64 Z"/></g>
 <text class="c" x="190" y="238">Außenluft</text>
 <text class="c" x="190" y="635">Fortluft</text>
-<text class="h" x="190" y="740" >–</text><text class="s" x="190" y="790">kein Fühler</text>
+<text class="h" x="190" y="740">–</text><text class="s" x="190" y="790">kein Fühler</text>
 <!-- Innen: Haus -->
 <g stroke="#8b95a5" stroke-width="5" fill="#8b95a5" fill-opacity=".18">
 <polygon points="1346,96 1450,16 1554,96"/><rect x="1366" y="96" width="168" height="100"/>
 <rect x="1428" y="136" width="44" height="60"/></g>
 <text class="c" x="1450" y="238">Abluft</text>
 <text class="c" x="1450" y="635">Zuluft</text>
-<!-- Mitte: Wirkungsgrad -->
-<circle cx="800" cy="460" r="165" fill="#eef1f5" stroke="#8b95a5" stroke-width="5"/>
-<text class="s" style="fill:#4b5563;font-size:33px" x="800" y="378">Wirkungsgrad</text>
-<text class="s" style="fill:#4b5563;font-size:33px" x="800" y="520">Rückgewonnen</text>
+<!-- Mitte: deckender Kreis ueber den Luftwegen -->
+<circle cx="800" cy="460" r="190" fill="#374151" stroke="#8b95a5" stroke-width="5"/>
+<text class="b" x="800" y="352">Wirkungsgrad</text>
+<text class="b" x="800" y="505">Rückgewonnen</text>
 <!-- unten -->
-<text class="c" x="480" y="885">Stufe</text>
-<text class="c" x="1120" y="885">Luftmenge</text>
+<text class="c" x="480" y="915">Stufe</text>
+<text class="c" x="1120" y="915">Luftmenge</text>
 </svg>
