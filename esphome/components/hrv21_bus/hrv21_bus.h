@@ -33,6 +33,7 @@ class Hrv21Bus : public Component {
   void set_stage_sensor(sensor::Sensor *s) { this->stage_ = s; }
   void set_setpoint_sensor(sensor::Sensor *s) { this->setpoint_ = s; }
   void set_exhaust_raw_sensor(sensor::Sensor *s) { this->exhaust_raw_ = s; }
+  void set_auto_mode_sensor(binary_sensor::BinarySensor *s) { this->auto_mode_ = s; }
   void set_filter_warning_sensor(binary_sensor::BinarySensor *s) { this->filter_warning_ = s; }
 
   void setup() override;
@@ -128,6 +129,7 @@ class Hrv21Bus : public Component {
   sensor::Sensor *stage_{nullptr};
   sensor::Sensor *setpoint_{nullptr};
   sensor::Sensor *exhaust_raw_{nullptr};
+  binary_sensor::BinarySensor *auto_mode_{nullptr};
   binary_sensor::BinarySensor *filter_warning_{nullptr};
 
   Edge buf_[BUF_SIZE];
@@ -168,6 +170,7 @@ class Hrv21Bus : public Component {
   uint16_t last_data_[256]{};    // letzter Wert je Adresse, fuer die Entprellung
   uint32_t unknown_addr_{0};     // Adresse nicht unter den 26 bekannten
   uint32_t buffer_overflows_{0}; // Ereignisse des Flankenpuffers gingen verloren
+  void note_unknown_stage_(uint8_t addr, uint16_t data);
   uint32_t unknown_stage_{0};    // 0xBD/0xB9 mit unbekanntem Datenwert
   uint32_t bc_unexpected_{0};    // 0xBC mit anderen Datenbits als beobachtet
   static constexpr uint8_t SEEN_MAX = 8;
@@ -189,6 +192,7 @@ class Hrv21Bus : public Component {
   uint32_t last_frame_ms_{0};
   uint32_t first_frame_ms_{0};
   uint32_t last_bc_ms_{0};
+  int8_t auto_state_{-1};    // -1 unbekannt, 0 manuell, 1 auto
   int8_t filter_state_{-1};  // -1 unbekannt, 0 aus, 1 an
   float last_stage_{-1};
   float last_setpoint_{-1};

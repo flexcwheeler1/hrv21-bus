@@ -83,6 +83,13 @@ class Component(unittest.TestCase):
         self.assertEqual((self.ses['stage'][0], self.ses['stage'][-1]), (1, 1))
         self.assertIn(2, self.ses['stage'])
 
+    def test_off_and_auto_mode(self):
+        # Sitzung 22.12.: Manuell 1, Auto (Stufe 2), Manuell 1, aus, an. 0xB9 bleibt bei "aus" auf Stufe 1.
+        ses = h.load_session(os.path.join(CAP, 'session_20261222_2048.jsonl'))
+        res = self.replay(frame_lines(ses['frames']))
+        self.assertEqual(res['stage'], [1, 2, 1, 0, 1])
+        self.assertEqual(res['auto'], [0, 1, 0])
+
     def test_rpm_range(self):
         self.assertTrue(all(800 < v < 2500 for v in self.ses['supply_rpm'] + self.ses['exhaust_rpm']))
         self.assertTrue(1550 < self.ses['supply_rpm'][-1] < 1620)

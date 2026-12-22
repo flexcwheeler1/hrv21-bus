@@ -24,6 +24,7 @@ CONF_STAGE = "stage"
 CONF_SETPOINT = "setpoint"
 CONF_EXHAUST_RAW = "exhaust_raw"
 CONF_FILTER_WARNING = "filter_warning"
+CONF_AUTO_MODE = "auto_mode"
 CONF_VALIDATE_D0 = "validate_d0"
 CONF_RAW = "raw"
 CONF_EXHAUST_RPM = "exhaust_rpm"
@@ -99,6 +100,7 @@ CONFIG_SCHEMA = cv.Schema(
         cv.Optional(CONF_EXHAUST_RAW): sensor.sensor_schema(
             accuracy_decimals=0, icon="mdi:thermometer-lines"
         ),
+        cv.Optional(CONF_AUTO_MODE): binary_sensor.binary_sensor_schema(icon="mdi:fan-auto"),
         cv.Optional(CONF_FILTER_WARNING): binary_sensor.binary_sensor_schema(
             icon="mdi:air-filter"
         ),
@@ -139,6 +141,8 @@ async def to_code(config):
         cg.add(var.set_setpoint_sensor(await sensor.new_sensor(config[CONF_SETPOINT])))
     if CONF_EXHAUST_RAW in config:
         cg.add(var.set_exhaust_raw_sensor(await sensor.new_sensor(config[CONF_EXHAUST_RAW])))
+    if CONF_AUTO_MODE in config:
+        cg.add(var.set_auto_mode_sensor(await binary_sensor.new_binary_sensor(config[CONF_AUTO_MODE])))
     if CONF_FILTER_WARNING in config:
         cg.add(
             var.set_filter_warning_sensor(

@@ -18,6 +18,8 @@ Auf dem Handy:
 
 <img src="../docs/img/dashboard_handy.png" width="300" alt="Dashboard auf dem Handy, oben die Übersichtsgrafik">
 
+> **Der angezeigte Wirkungsgrad ist keine Messung.** Das Gerät rechnet die eingesparte Heizleistung sehr wahrscheinlich mit einem festen Wirkungsgrad von rund 88 %. Die Rechnung hier gibt deshalb nur diese Konstante zurück. Details: [docs/protocol.md](../docs/protocol.md). Die Karte soll entfallen.
+
 ## Inhalt
 
 | Datei | Zweck |

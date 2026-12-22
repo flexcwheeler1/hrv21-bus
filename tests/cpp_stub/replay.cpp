@@ -15,6 +15,8 @@ int main() {
   static sensor::Sensor stage{"stage"}, soll{"setpoint"}, zu{"supply_temp"}, ab{"exhaust_temp"}, zr{"supply_rpm"},
       ar{"exhaust_rpm"}, air{"airflow_raw"}, a8{"raw_A8"};
   static text_sensor::TextSensor diag{"diag"};
+  static binary_sensor::BinarySensor autom{"auto"};
+  bus.set_auto_mode_sensor(&autom);
   bus.set_stage_sensor(&stage);
   bus.set_setpoint_sensor(&soll);
   bus.set_supply_temp_sensor(&zu);
