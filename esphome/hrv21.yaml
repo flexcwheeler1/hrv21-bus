@@ -58,8 +58,8 @@ hrv21_bus:
     name: "HRV Zuluft-Temperatur (Kandidat)"
   exhaust_temp:             # val(0xAC), Kandidat (1 Displaypunkt: 18 Grad)
     name: "HRV Abluft-Temperatur (Kandidat)"
-  airflow_raw:              # val(0xA0)*256 + val(0xA2): Luftmengen-Vorgabe roh, Faktor offen
-    name: "HRV Luftmenge Vorgabe (roh)"
+  saved_heat_raw:           # val(0xA0)*256 + val(0xA2): Kandidat "eingesparte Heizleistung" (Display 159 = Bus 159..161), roh
+    name: "HRV eingesparte Heizleistung (Kandidat)"
   exhaust_raw:              # 0xBA, Bedeutung OFFEN (nicht Abluft)
     name: "HRV Reg BA (roh, Bedeutung offen)"
   filter_warning:           # nur ob 0xBC im Zyklus ist, KEINE Filterwarnung

@@ -10,11 +10,11 @@ Zahlenformat: `val(Adresse) = 255 − (niedrige 8 der 9 Datenbits)`, 16-Bit-Zahl
 
 | Entität | Quelle | Status |
 |---|---|---|
-| `stage` (Lüftungsstufe 1–4) | `val(0xBD) − 136` (0xB9 als Gegenprobe) | gesichert |
+| `stage` (Lüftungsstufe 1–4, 0 = aus) | `val(0xBD) − 136` (0xB9 als Gegenprobe); alle Bits 1 = Anlage aus. In Auto passt 0xBD nicht (siehe protocol.md), dort gilt 0xB9 | 1–4 gesichert, 0 = aus aus 1 Sitzung |
 | `setpoint` (Zuluft-Soll, °C, 0,1 Schritte) | `10 + val(0xB7)/10` | gesichert |
 | `exhaust_rpm`, `supply_rpm` | `val(0xB4)·256 + val(0xB6)`, `val(0xB0)·256 + val(0xB2)` | je 1 Punkt, plausibel. Median über 3 Werte, höchstens alle 30 s; nach 10 min ohne Update unbekannt |
 | `exhaust_temp`, `supply_temp` (Kandidaten) | `val(0xAC)`, `val(0xA6)` | je 1 Punkt, ganze Grad |
-| `airflow_raw` | `val(0xA0)·256 + val(0xA2)` | nur roh, Faktor offen |
+| `saved_heat_raw` | `val(0xA0)·256 + val(0xA2)` | Kandidat „eingesparte Heizleistung“ (Display 159, Bus 159–161), roh |
 | `exhaust_raw` | `0xBA` | **Bedeutung offen** (nicht Abluft) |
 | `filter_warning` | ob `0xBC` im Zyklus ist | **keine** Filterwarnung, nicht für Automationen nutzen |
 

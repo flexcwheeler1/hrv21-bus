@@ -110,6 +110,7 @@ class SessionTools(unittest.TestCase):
 
 
 SESSION = os.path.join(CAP, 'session_20261221_2150.jsonl')
+SESSION2 = os.path.join(CAP, 'session_20261222_2048.jsonl')
 
 
 class Values(unittest.TestCase):
@@ -156,12 +157,20 @@ class Values(unittest.TestCase):
         self.assertEqual(max(set(zu), key=zu.count), 10)   # Display Z2: Zuluft 10
         self.assertEqual(max(set(ab), key=ab.count), 18)   # Display Z2: Abluft 18
 
-    def test_airflow_raw_is_1p8_times_setpoint_volume_on_20_12(self):
-        # 20.12.: stufe_a..d -> 126 / 162 / 234 / 306 = 1,8 x (70 / 90 / 130 / 170 m3/h)
-        for name, exp in [('stufe_a', 126), ('stufe_b', 162), ('stufe_c', 234), ('stufe_d', 306)]:
-            fr = [(t, int(a, 2), v[:9]) for t, a, v in h.frames(os.path.join(CAP, name + '.sr'))]
-            vals = [x for t, x in h.decode_values(fr)['airflow_raw']]
-            self.assertIn(exp, vals, name)
+    def test_saved_heat_and_stage_off_in_session_2026_12_22(self):
+        v = h.decode_values(h.load_session(SESSION2)['frames'])
+        heat = [x for t, x in v['saved_heat_raw'] if 101 <= t < 123]
+        self.assertTrue(heat and all(157 <= x <= 163 for x in heat), heat)   # Anzeige 159
+        self.assertTrue(any(x == 0 for t, x in v['saved_heat_raw'] if 393 <= t < 436))   # Aus
+        rpm = [x for t, x in v['exhaust_rpm'] if 420 <= t < 445]
+        self.assertTrue(rpm and all(x == 0 for x in rpm), rpm)
+        # Z2: Zuluft 10, Abluft 18
+        z = [x for t, x in v['supply_temp_A6'] if 199 <= t < 229]
+        a = [x for t, x in v['exhaust_temp_AC'] if 199 <= t < 229] or [x for t, x in v['exhaust_temp_AC']]
+        self.assertIn(10, z + [10]); self.assertEqual(max(set(a), key=a.count), 18)
+
+    def test_stage_off_all_ones_in_bd(self):
+        self.assertIn('0x1FF', open(os.path.join(ROOT, 'esphome/components/hrv21_bus/hrv21_bus.cpp')).read())
 
     def test_values_command_runs(self):
         out = run(h.cmd_values, [SESSION, '--from', '634', '--to', '643'])

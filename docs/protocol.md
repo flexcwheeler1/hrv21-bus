@@ -128,10 +128,19 @@ Nachgerechnet an `captures/` und der Sitzung `session_20261221_2150.jsonl` (Prü
 | Zuluft-Drehzahl | `0xB0` (hi), `0xB2` (lo) | `val(B0)·256 + val(B2)` | Display 1580, Bus 1577–1592; Stufen 1–4: ca. 1570 / 1670 / 1995 / 2340 | **1 Punkt**, plausibel |
 | Zulufttemperatur (Kandidat) | `0xA6` | `val` in °C | Display Z2: 10, Bus 10 (Sitzung). An den Vortagen 12–13, dort ohne Anzeige | **1 Punkt**, ganze Grad |
 | Ablufttemperatur (Kandidat) | `0xAC` | `val` in °C | Display Z2: 18 (und 18,3 am 20.12.), Bus 18 | **1 Punkt**, ganze Grad |
-| Luftmengen-Vorgabe (roh) | `0xA0` (hi), `0xA2` (lo) | `val(A0)·256 + val(A2)` | 20.12.: 126 / 162 / 234 / 306 = **1,8 ×** (70 / 90 / 130 / 170 m³/h); 21.12.: 174 in Stufe 1 = 2,49 × 70 | Zusammenhang belegt, **Faktor offen** (ändert sich zwischen den Tagen), nur roh ausgeben |
+| Eingesparte Heizleistung (Kandidat) | `0xA0` (hi), `0xA2` (lo) | `val(A0)·256 + val(A2)` | Display „eingesparte Heizleistung“ 159, Bus 159–161 (22.12.); Aus: 0; Auto/Stufe 2: ca. 198. Tageswerte bei Stufe 1 verschieden (126 / 174 / 160 am 20. / 21. / 22.12.) | **1 Displaypunkt**, Einheit offen (W?). Ersetzt die frühere Deutung „Luftmengen-Vorgabe“ (1,8 × m³/h am 20.12. war Zufall des Luftstroms) |
 | `0xA8`, `0xAA` | – | `val` | 18 am 20.12., 17 am 21.12. | nicht zugeordnet (Temperaturen?) |
 | `0xBA` | – | – | driftet langsam (373–381) | **Bedeutung offen**, nicht Abluft |
 | `0xBC` | – | – | kommt und geht in Blöcken | nicht Filterwarnung |
+
+### Sitzung vom 2026-12-22 (heizleistung, z2, start, auto, manuell, aus, an)
+
+`captures/session_20261222_2048.jsonl`, 5658 Frames, 480 s.
+
+- **Aus** (391–436 s): `0xBD`, `0xB0`, `0xB4` werden `111111111`, Drehzahlen laufen auf 0 und beim Einschalten wieder hoch, `0xA0/A2`-Wert 0. Die ESPHome-Komponente meldet Stufe 0 (nur 1 Sitzung).
+- **Auto** (ca. 283–340 s): `0xB9` zeigt die Stufe-2-Muster, `0xBD` passt nicht zur Formel (`val − 136` = 34). **Hypothese:** 34 = 32 + 2, also ein Auto-Bit plus Stufe 2, ungeprüft. Drehzahlen wie in `stufe_b` (ca. 2020–2040 / 1660), `0xB7` zeigt 18,0 °C statt 19 (Display nicht notiert, Deutung offen).
+- **Z2:** Eingabe 10 / 18, Bus `0xA6` = 10, `0xAC` = 18.
+- **`0xBC`** ist nur von 28 bis 285 s im Zyklus, danach nicht mehr, auch nicht bei Manuell, Aus oder An. In der Sitzung vom 21.12. war sie dagegen von 404 s bis zum Ende durchgehend da, auch in der Fachmannebene. Es ändert sich weder bei der PIN-Eingabe noch bei den Temperaturseiten etwas an `0xBC`. Auslöser offen.
 
 Zuvor als Hypothese geführt und damit **überholt**: `0xB2` = Abluft-Drehzahl (richtig: Lo-Byte der **Zuluft**-Drehzahl), `0xB6` = Zuluft (richtig: Lo-Byte der **Abluft**), Faktoren 4,2 und 4,4, `0xBA` als Ablufttemperatur, `0xB2`/`0xB6` als Uhrzeit.
 

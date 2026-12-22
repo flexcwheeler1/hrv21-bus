@@ -28,7 +28,7 @@ CONF_VALIDATE_D0 = "validate_d0"
 CONF_RAW = "raw"
 CONF_EXHAUST_RPM = "exhaust_rpm"
 CONF_SUPPLY_RPM = "supply_rpm"
-CONF_AIRFLOW_RAW = "airflow_raw"
+CONF_AIRFLOW_RAW = "saved_heat_raw"
 CONF_SUPPLY_TEMP = "supply_temp"
 CONF_EXHAUST_TEMP = "exhaust_temp"
 CONF_ADDRESS = "address"
@@ -129,7 +129,7 @@ async def to_code(config):
     for conf in config.get(CONF_RAW, []):
         cg.add(var.add_raw_sensor(conf[CONF_ADDRESS], await sensor.new_sensor(conf)))
     for key, setter in ((CONF_EXHAUST_RPM, var.set_exhaust_rpm_sensor), (CONF_SUPPLY_RPM, var.set_supply_rpm_sensor),
-                        (CONF_AIRFLOW_RAW, var.set_airflow_raw_sensor), (CONF_SUPPLY_TEMP, var.set_supply_temp_sensor),
+                        (CONF_AIRFLOW_RAW, var.set_saved_heat_raw_sensor), (CONF_SUPPLY_TEMP, var.set_supply_temp_sensor),
                         (CONF_EXHAUST_TEMP, var.set_exhaust_temp_sensor)):
         if key in config:
             cg.add(setter(await sensor.new_sensor(config[key])))
