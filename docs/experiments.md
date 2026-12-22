@@ -15,7 +15,7 @@ Reihenfolge ist Absicht. Neue Mitschnitte unter `captures/` ablegen (kurz, 5 s p
 - `0xA6` über einige Tage gegen einen Außenfühler legen: Läuft er mit, ist es die angesaugte Außenluft.
 - `0xBA` ist nicht mehr als Abluft geführt, Bedeutung offen.
 
-## b2) Kurzer Polling-Zyklus
+## b2) Kurzer Polling-Zyklus (erledigt am 2026-12-22, war ein Decoderfehler, siehe protocol.md)
 
 - Nach dem Update der Frame-Erkennung (Pausen ab 3 U) mindestens 1 Stunde laufen lassen, dann `invalid`, `short`, `full` und `b6gap` ablesen. Erwartung: `invalid` und `short` nahe 0, `b6gap` wenige Sekunden. Bleibt `short` hoch, ist der kurze Zyklus doch ein Gerätezustand.
 

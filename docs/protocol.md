@@ -137,14 +137,15 @@ Nachgerechnet an `captures/` und der Sitzung `session_20261221_2150.jsonl` (Prü
 
 **`0xA6` ist vermutlich die angesaugte Außenluft vor dem Wärmetauscher** (mittlere Konfidenz), obwohl das Display „Zuluft“ schreibt: Der Wert liegt nahe an der Außentemperatur und weit unter der Abluft. Hinter einem arbeitenden Wärmetauscher wäre er deutlich höher. Test: Verlauf von `0xA6` über einige Tage gegen einen Außenfühler legen. Bis dahin keinen Wirkungsgrad daraus rechnen.
 
-**Kurzer Polling-Zyklus: Das Gerät fragt zeitweise schneller ab, und der alte Decoder verlor dabei Frames** (mittlere bis hohe Konfidenz, Bestätigung am ESP steht aus). Dass Adressen fehlten, lag also vermutlich am Decoder, das schnellere Tempo am Gerät. Bis 2026-12-22 verlangte der Decoder eine Pause ≥ 8 U vor jedem Frame. Frames mit kürzerer Pause verschmolzen und gingen verloren. Belege:
+**Kurzer Polling-Zyklus: Das Gerät fragt zeitweise schneller ab, und der alte Decoder verlor dabei Frames** (am ESP bestätigt, 2026-12-22). Dass Adressen fehlten, lag also vermutlich am Decoder, das schnellere Tempo am Gerät. Bis 2026-12-22 verlangte der Decoder eine Pause ≥ 8 U vor jedem Frame. Frames mit kürzerer Pause verschmolzen und gingen verloren. Belege:
 
 - In den `.sr`-Mitschnitten kommen Pausen von 3, 6 und 7 U vor. Mit der korrigierten Erkennung sind 16 Frames mehr lesbar, alle 16 mit Padding `11` und passender D0-Regel.
 - In der Sitzung ist die Lücke zwischen `0xBA` und `0xB4` im „kurzen“ Zyklus im Median 597 ms lang. Für die 8 fehlenden Adressen (`AD AF A9 AB B7 B9 B1 B6`) sind das 9 Schritte zu je ca. 66 ms: Die Zeit vergeht, nur die Frames fehlen.
 - Zyklusdauer (Median): „kurz“ 1,88 s, voll mit `0xBC` 2,15 s, voll ohne `0xBC` 2,06 s. Ein echter Zyklus mit nur 13–16 Adressen müsste etwa 1,1–1,3 s dauern. Mit 26 Adressen gerechnet sind es 72 statt 83 ms je Adresse, die mittlere Pause sinkt von ca. 34 U auf ca. 19 U. Einzelne Pausen fallen damit unter die alte Schwelle von 8 U.
 - Am ESP zählte `invalid` (zu viele Flanken) rund 2 Fälle je Zyklus, `no_reply` dagegen 0.
+- **Vorher/nachher am ESP, beide Male mit `0xBC` im Zyklus:** alte Erkennung `short=781 full=8 invalid=1633 b6gap=582s`, neue `short=1 full=126 invalid=0 b6gap=1s` bei rund 26 Frames je Zyklus. Die Adressen fehlten also nie auf dem Bus.
 
-Aussagen oben zu kurzen Zyklen und fehlenden Adressen sind deshalb **unter Vorbehalt** zu lesen.
+Aussagen oben zu kurzen Zyklen und fehlenden Adressen sind damit **überholt**: Der Zyklus hat 25 Adressen, mit `0xBC` 26, nur das Tempo wechselt.
 
 Kurze Zyklen traten fast nur zusammen mit `0xBC` auf (je nach Zählweise 128 von 133 oder 124 von 124). Der Grund ist **offen**. Die zusätzliche Adresse erklärt es nicht: Volle Zyklen mit `0xBC` sind länger, nicht dichter.
 
