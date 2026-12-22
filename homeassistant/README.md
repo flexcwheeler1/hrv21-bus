@@ -10,7 +10,7 @@ Dieser Ordner ergänzt die ESPHome-Komponente `hrv21_bus` ([../esphome/README.md
 | Datei | Zweck |
 |---|---|
 | `packages/hrv21.yaml` | Eingangsschicht (Alias-Sensoren), Luftmenge je Stufe, Filter (Betriebsstunden **und** Drehzahl gegenüber Sollwert) |
-| `packages/hrv21_whrg.yaml` | Wärmerückgewinnung: 24-h-Mittel, Wirkungsgrad, rückgewonnene Leistung und Energie (vorläufig) |
+| `packages/hrv21_whrg.yaml` | Wärmerückgewinnung: 24-h-Mittel, Wirkungsgrad, rückgewonnene Leistung und Energie (vorläufig), Anzeige-Sensor für die Grafik |
 | `dashboards/hrv21.yaml` | Dashboard "Lüftung" nur mit Kernkarten (keine HACS-Karten) |
 | `www/hrv21/waermetauscher.svg` | Übersichtsgrafik mit Kreuz-Gegenstrom-Wärmetauscher |
 
@@ -55,20 +55,20 @@ Mit [../esphome/hrv21.yaml](../esphome/hrv21.yaml) (Gerätename `hrv21`) entsteh
 2. **Dashboard, Block "Experimentell"** (`dashboards/hrv21.yaml`, letzte Karte): nennt die ESPHome-Entitäten direkt. Gleiche Ersetzung wie in 1.
 3. **Luftmengen je Stufe:** Standard 70 / 90 / 130 / 170 m³/h (Werkseinstellung HRV21 V2, Anleitung 6 720 649 004, S. 16), wirksam, solange der Regler auf 0 steht. **Am Gerät unter P12 prüfen** und bei Abweichung die Werte eintragen.
 4. **Filterintervall:** Regler 0 = Platzhalter 3000 h. **Herstellerwert prüfen** und eintragen.
-5. **Drehzahl-Filterwächter:** Das Gerät erkennt Verschmutzung an der Drehzahl (Menü P14). Nach einem Filterwechsel bei **Stufe 1** die Taste "Drehzahl-Referenz übernehmen" drücken. Die Sensoren "Drehzahl Abweichung" und "Filter verschmutzt (Drehzahl)" warnen ab Warnschwelle (Regler 0 = Standard **+15 %**, Startwert, noch nicht geprüft).
+5. **Drehzahl-Filterwächter:** Das Gerät erkennt Verschmutzung an der Drehzahl (Menü P14). Die Taste "Filter getauscht" löscht die Referenz. Danach bei **Stufe 1** die Taste "Drehzahl-Referenz übernehmen" drücken. Ohne gespeicherte Referenz zeigt das Dashboard den Filter grau mit "Filter prüfen". Die Sensoren "Drehzahl Abweichung" und "Filter verschmutzt (Drehzahl)" warnen ab Warnschwelle (Regler 0 = Standard **+15 %**, Startwert, noch nicht geprüft).
 6. **Entity-IDs der Alias-, Statistik- und Energiesensoren** entstehen aus den Namen (Umlaute werden ae/oe/ue-los zu a/o/u, ß zu ss). Wer Namen ändert, muss die IDs in `hrv21_whrg.yaml` und im Dashboard nachziehen.
-7. **Grafik:** Pfad `/local/hrv21/waermetauscher.svg?v=1` im Dashboard. Nach jeder Änderung am SVG `v=` erhöhen. Die Positionen stehen als Prozentwerte je Element.
+7. **Grafik:** Pfad `/local/hrv21/waermetauscher.svg?v=2` im Dashboard. Alle Werte der Grafik kommen aus **einem** Sensor, `sensor.hrv21_anzeige_ubersicht` (Attribute ohne Nachkommastellen, „–“ statt „Nicht verfügbar“); beim Antippen öffnet sich der jeweilige Rohsensor. Nach jeder Änderung am SVG `v=` erhöhen. Die Schrift der Werte ist `clamp(12px, 1.7vw, 20px)`, die Positionen stehen als Prozentwerte je Element.
 8. **Dashboard-Einbindung:** Dateiname, Titel und Icon im `lovelace:`-Eintrag.
 
 ## Wärmerückgewinnung: Vorsicht
 
 - Die Zuordnung der drei Temperaturregister ist am Display (Seite Z2) **nicht bestätigt**.
-- Der Bus liefert nur **ganze Grad**. Deshalb arbeitet der Wirkungsgrad mit 24-h-Mitteln (`average_step`, `keep_last_sample`) und ist erst nach etwa einem Tag aussagekräftig. Er ist nur gültig, wenn Abluft − Außenluft ≥ 8 K gilt. Bei kleinerer Differenz verfälscht die Rundung das Ergebnis zu stark; die Grafik lässt den Wert dann leer.
-- **Herstellermaximum des Wärmetauschers: 88 %.** Werte darüber deuten auf Rundung oder auf eine falsche Zuordnung hin (Attribut `ueber_herstellermaximum_88`). Zeigen Zuluft und Abluft denselben Wert, ist die Zahl aussagelos.
+- Der Bus liefert nur **ganze Grad**. Deshalb arbeitet der Wirkungsgrad mit 24-h-Mitteln (`average_step`, `keep_last_sample`) und ist erst nach etwa einem Tag aussagekräftig. Er ist nur gültig, wenn Abluft − Außenluft ≥ 8 K gilt, darunter zeigt die Grafik „–“.
+- **Herstellermaximum des Wärmetauschers: 88 %.** Werte darüber deuten auf Rundung oder auf eine falsche Zuordnung hin. Die Grafik zeigt dann „≥ 88 %“, der Sensor behält den Rohwert (Attribut `ueber_herstellermaximum_88`). Zeigen Zuluft und Abluft denselben Wert, ist die Zahl aussagelos.
 - Rückgewonnene Leistung: `0,34 · Luftmenge · (Zuluft − Außenluft)`, nie negativ. Die Energie ist das Integral (Methode links, `max_sub_interval` 5 min).
 
 ## Hinweise
 
 - Das Filter-Zählen per `history_stats` taugt hier nicht, weil der Recorder nur wenige Tage behält. Deshalb zählt eine Automation alle 5 Minuten Betriebsstunden hoch. Ausfallzeiten von Home Assistant werden nicht mitgezählt.
-- **Geprüft:** Beide Packages starten in Home Assistant 2026.12.3 mit simulierten ESP-Sensoren. Alle Entity-IDs aus Packages und Dashboard existieren, Wirkungsgrad, Leistung, Drehzahl-Referenz und Filterwarnung rechnen wie erwartet. Die Grafik ist in Handybreite hell und dunkel gerendert.
-- **Nicht geprüft:** das ganze Dashboard im Browser und der Betrieb mit echtem Gerät in dieser Fassung (generische IDs, Drehzahl-Filterwächter). Andere Home-Assistant-Versionen sind ungeprüft.
+- **Geprüft:** Beide Packages starten in Home Assistant 2026.12.3 mit simulierten ESP-Sensoren. Alle Entity-IDs existieren, Anzeige-Sensor, Wirkungsgrad, Drehzahl-Referenz und Filterwarnung arbeiten wie erwartet. Die Grafik ist in Handybreite hell und dunkel gerendert. Die Logik läuft mit eigenen IDs in einer echten Installation.
+- **Nicht geprüft:** das ganze Dashboard mit Kernkarten im Browser. Andere Home-Assistant-Versionen sind ungeprüft.

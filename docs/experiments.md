@@ -14,7 +14,8 @@ Reihenfolge ist Absicht. Neue Mitschnitte unter `captures/` ablegen (kurz, 5 s p
 - Seite Z2 fotografieren und **alle drei Zeilen** (Frischluft, Ablufttemp., Zulufttemp.) mit `val` von `0xA6`, `0xA8`, `0xAA` und `0xAC` zur selben Zeit vergleichen. Am besten, wenn Zuluft und Abluft am Display verschieden sind.
 - Seite „aktuell eingesparte Heizleistung“ mit ablesen und mit 0,34 · Luftmenge · (Zuluft − Außenluft) vergleichen.
 - `0xA6` über einige Tage gegen einen Außenfühler legen: Läuft er mit, ist es die angesaugte Außenluft.
-- `0xBA` ist nicht mehr als Abluft geführt, Bedeutung offen.
+- `0xBA`: Temperatur der Standardanzeige (mit Zehntel) und Rohwert gleichzeitig notieren, am besten bei deutlich anderer Temperatur als 18,3 °C. Prüft `4,7 + val/10`.
+- `0xA0`/`0xA2`: Info-Seite „eingesparte Heizleistung“ und Buswert gleichzeitig notieren.
 
 ## b2) Kurzer Polling-Zyklus (erledigt am 2026-12-22, war ein Decoderfehler, siehe protocol.md)
 

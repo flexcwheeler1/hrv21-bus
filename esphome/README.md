@@ -14,8 +14,8 @@ Zahlenformat: `val(Adresse) = 255 − (niedrige 8 der 9 Datenbits)`, 16-Bit-Zahl
 | `setpoint` (Zuluft-Soll, °C, 0,1 Schritte) | `10 + val(0xB7)/10` | gesichert |
 | `exhaust_rpm`, `supply_rpm` | `val(0xB4)·256 + val(0xB6)`, `val(0xB0)·256 + val(0xB2)` | je 1 Punkt, plausibel. Median über 3 Werte, höchstens alle 30 s; nach 10 min ohne Update unbekannt |
 | `exhaust_temp`, `supply_temp` (Kandidaten) | `val(0xAC)`, `val(0xA6)` | je 1 Displaypunkt, ganze Grad. `supply_temp` ist trotz des Namens vermutlich die angesaugte **Außenluft**; der Name bleibt bis zur Bestätigung am Display. Kandidat für die Zuluft: `0xAA` über `raw`, `255 − (Rohwert mod 256)` |
-| `airflow_raw` | `val(0xA0)·256 + val(0xA2)` | nur roh, Faktor offen |
-| `exhaust_raw` | `0xBA` | **Bedeutung offen** (nicht Abluft) |
+| `airflow_raw` | `val(0xA0)·256 + val(0xA2)` | trotz des Namens sehr wahrscheinlich die **eingesparte Heizleistung in Watt**; der Name bleibt aus Kompatibilität |
+| `exhaust_raw` | `0xBA` | Kandidat für die Abluft mit Zehnteln: `4,7 + (255 − roh mod 256)/10` °C |
 | `filter_warning` | ob `0xBC` im Zyklus ist | **keine** Filterwarnung, nicht für Automationen nutzen |
 
 Mit `log_frames: true` wird **jeder Frame** (Adresse + 9 Datenbits, Padding ignoriert) ins Log geschrieben, im selben Format wie `tools/hrv_decode.py frames`. Das ist gedacht, um weitere Adressen zuzuordnen.

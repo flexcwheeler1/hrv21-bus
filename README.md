@@ -31,8 +31,9 @@ Reverse Engineering des Bedienteil-(Fernbedienungs-)Busses der Lüftungsgeräte 
 | D0 trägt genau 1 variables Bit (Adress-LSB, Pulsbreiten an Run 20/36) | **gesichert** (773/773 plausible Frames), Deutung offen |
 | Lüftungsstufe 1–4 (Adressen 0xBD, 0xB9) | **gesichert**, 3 Läufe |
 | Sollwert (0xB7: 305 − 5·T) | **gesichert**, 7 Punkte |
-| Drehzahlen (0xB4/B6, 0xB0/B2), Temperatur-Kandidaten (0xA6, 0xAC), Luftmengen-Vorgabe (roh) | je **1 Displaypunkt**, plausibel |
-| Bypass, Filterwarnung, Außentemperatur, 0xBA, 0xBC | offen |
+| Drehzahlen (0xB4/B6, 0xB0/B2), Temperatur-Kandidaten (0xA6, 0xAC) | je **1 Displaypunkt**, plausibel |
+| Bypass, Filterwarnung, 0xBC | offen |
+| Eingesparte Heizleistung (0xA0/A2), Abluft mit Zehnteln (0xBA) | Kandidaten, gut gestützt |
 | Prüfsumme | keine gefunden (nicht ausgeschlossen) |
 | Senden (Stufe setzen) | nicht untersucht |
 
