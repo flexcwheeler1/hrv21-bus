@@ -43,9 +43,9 @@ class Layout(unittest.TestCase):
     def test_check_numbers(self):
         r = h.check_stats(ALL)
         self.assertEqual([os.path.basename(p) for p in r['skipped']], ['01_erste_aufnahme.sr'])
-        self.assertEqual((r['tot'], r['pad_ok']), (763, 759))
-        self.assertEqual((r['pl'], r['pl_ok']), (757, 757))   # D0-Regel an plausiblen Frames
-        self.assertEqual(r['raw_ok'], 759)
+        self.assertEqual((r['tot'], r['pad_ok']), (779, 775))
+        self.assertEqual((r['pl'], r['pl_ok']), (773, 773))   # D0-Regel an plausiblen Frames
+        self.assertEqual(r['raw_ok'], 775)
         self.assertEqual(r['d0_bad'], [])
 
     def test_polling_cycle(self):

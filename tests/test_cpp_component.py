@@ -30,6 +30,23 @@ def edge_lines(path):
     return ''.join('E %d %d %d\n' % (s / sr * 1e6, ch, lv) for s, ch, lv in sorted(ev))
 
 
+def squeeze_pauses(text, units=3, keep=10):
+    """Verkuerzt die Pausen zwischen Frames auf `units` U; jede `keep`-te bleibt, zum Synchronisieren."""
+    u = h.UNIT_S * 1e6
+    out, shift, fall, n = [], 0.0, None, 0
+    for line in text.splitlines():
+        _, t, pin, lv = line.split()
+        t, pin, lv = int(t), int(pin), int(lv)
+        if pin == 0:
+            if lv and fall is not None and t - fall > 4.5 * u:
+                n += 1
+                if n % keep:
+                    shift += t - fall - units * u
+            fall = None if lv else t
+        out.append((t - shift, pin, lv))
+    return ''.join('E %d %d %d\n' % e for e in out)
+
+
 @unittest.skipUnless(CXX, 'kein C++-Compiler gefunden')
 class Component(unittest.TestCase):
     @classmethod
@@ -91,6 +108,14 @@ class Component(unittest.TestCase):
         self.assertEqual(res['exhaust_temp'], [18])
         self.assertTrue(all(1960 < v < 2000 for v in res['exhaust_rpm']) and res['exhaust_rpm'])
         self.assertGreater(int(self.diag(res)['ok']), 240)
+
+    def test_frames_with_short_pauses(self):
+        edges = edge_lines(os.path.join(CAP, '04_stufe1_konstant_22s.sr'))
+        normal, dense = self.diag(self.replay(edges)), self.diag(self.replay(squeeze_pauses(edges)))
+        self.assertEqual(normal['invalid'], '0')
+        self.assertGreaterEqual(int(dense['ok']), int(normal['ok']) - 10)     # bis zur ersten langen Pause
+        self.assertEqual(dense['invalid'], '0')
+        self.assertGreaterEqual(int(dense['full']), int(normal['full']) - 1)
 
 
 if __name__ == '__main__':

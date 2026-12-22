@@ -17,7 +17,7 @@ Reihenfolge ist Absicht. Neue Mitschnitte unter `captures/` ablegen (kurz, 5 s p
 
 ## b2) Kurzer Polling-Zyklus
 
-- Bedienteil mindestens 1 Stunde nicht berühren, dann in der Diagnose `short`, `full` und `b6gap` ablesen. Danach den Timeout der Abluft-Drehzahl festlegen.
+- Nach dem Update der Frame-Erkennung (Pausen ab 3 U) mindestens 1 Stunde laufen lassen, dann `invalid`, `short`, `full` und `b6gap` ablesen. Erwartung: `invalid` und `short` nahe 0, `b6gap` wenige Sekunden. Bleibt `short` hoch, ist der kurze Zyklus doch ein Gerätezustand.
 
 ## c) Pegel von D1 messen (vor Dauerbetrieb am ESP)
 

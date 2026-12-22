@@ -49,8 +49,12 @@ class Hrv21Bus : public Component {
 
   static constexpr uint32_t BUF_SIZE = 2048;  // Zweierpotenz
   static constexpr float UNIT_US = 707.5f;    // Basiseinheit U
-  static constexpr uint32_t LOW_MIN_US = 5660;  // 8 U: Pause vor Frame-Start
-  static constexpr uint32_t FRAME_END_US = 64000;  // 90 U nach Start fertig
+  // Low-Phasen im Frame dauern hoechstens 3 U, die Pause danach mindestens 3 U. Pausen ab 4,5 U sind eindeutig,
+  // kuerzere erkennt process_() an der festen Zahl von 42 D0-Runs je Frame.
+  static constexpr uint32_t LOW_MIN_US = 3184;  // 4,5 U
+  static constexpr uint8_t D0_RUNS = 42;
+  static constexpr uint32_t FRAME_MIN_US = 56600;  // 80 U: frueher kann kein neuer Frame beginnen
+  static constexpr uint32_t FRAME_END_US = 85000;  // 120 U: laesst Reserve fuer gelegentlich gedehnte Pulse
   static constexpr uint8_t MAX_D1_EDGES = 160;
   static constexpr uint8_t NBITS = 19;  // 8 Adresse + 9 Daten + 2 Padding
   static constexpr uint8_t MAX_D0_EDGES = 48;

@@ -27,8 +27,8 @@ Reverse Engineering des Bedienteil-(Fernbedienungs-)Busses der Lüftungsgeräte 
 |---|---|
 | Physik und Pegel | gemessen |
 | Zeitraster (U = 0,7075 ms) und Frame-Aufbau | **gesichert** |
-| 8 Bit Adresse + 9 Bit Daten + 2 Padding-Bits (`11`), 25 Adressen im Polling-Zyklus | **gesichert** (759/763 Frames mit Padding `11`) |
-| D0 trägt genau 1 variables Bit (Adress-LSB, Pulsbreiten an Run 20/36) | **gesichert** (757/757 plausible Frames), Deutung offen |
+| 8 Bit Adresse + 9 Bit Daten + 2 Padding-Bits (`11`), 25 Adressen im Polling-Zyklus | **gesichert** (775/779 Frames mit Padding `11`) |
+| D0 trägt genau 1 variables Bit (Adress-LSB, Pulsbreiten an Run 20/36) | **gesichert** (773/773 plausible Frames), Deutung offen |
 | Lüftungsstufe 1–4 (Adressen 0xBD, 0xB9) | **gesichert**, 3 Läufe |
 | Sollwert (0xB7: 305 − 5·T) | **gesichert**, 7 Punkte |
 | Drehzahlen (0xB4/B6, 0xB0/B2), Temperatur-Kandidaten (0xA6, 0xAC), Luftmengen-Vorgabe (roh) | je **1 Displaypunkt**, plausibel |
