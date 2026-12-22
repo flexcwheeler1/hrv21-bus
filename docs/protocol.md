@@ -128,14 +128,27 @@ Nachgerechnet an `captures/` und der Sitzung `session_20261221_2150.jsonl` (Prü
 | Zuluft-Drehzahl | `0xB0` (hi), `0xB2` (lo) | `val(B0)·256 + val(B2)` | Display 1580, Bus 1577–1592; Stufen 1–4: ca. 1570 / 1670 / 1995 / 2340 | **1 Punkt**, plausibel |
 | Außenlufttemperatur (vermutlich) | `0xA6` | `val` in °C | Bus 10 in der Sitzung, am Display Z2 als „Zuluft 10“ notiert; 12–13 am 20.12., 8 am 22.12. | **Zuordnung widersprüchlich**, mittlere bis hohe Konfidenz für Außenluft, siehe unten |
 | Ablufttemperatur (Kandidat) | `0xAC` | `val` in °C | Display Z2: 18, Bus 18 (21.12.). Standardanzeige 18,3 am 20.12., Bus 18; laut Anleitung S. 27 zeigt sie dort die Ablufttemperatur | 2 Ablesungen, aber beide bei 18 |
-| Luftmengen-Vorgabe (roh) | `0xA0` (hi), `0xA2` (lo) | `val(A0)·256 + val(A2)` | 20.12.: 126 / 162 / 234 / 306 = **1,8 ×** (70 / 90 / 130 / 170 m³/h); 21.12.: 172–180 in Stufe 1, 221–224 in Stufe 2 (≈ 2,49 × 70 / 90) | Zusammenhang belegt, **Faktor offen** (ändert sich zwischen den Tagen), nur roh ausgeben |
+| Eingesparte Heizleistung (sehr wahrscheinlich) | `0xA0` (hi), `0xA2` (lo) | `val(A0)·256 + val(A2)` in W | proportional zu Luftmenge **und** Temperaturhub, siehe unten; früher als „Luftmengen-Vorgabe“ geführt | mittlere bis hohe Konfidenz, Ablesung am Display (Info-Seite) fehlt |
 | Zulufttemperatur (Kandidat) | `0xA8` oder `0xAA` | `val` in °C | 18 am 20.12., 17 am 21.12., 16 am 22.12., ohne Ablesung am Display | niedrige bis mittlere Konfidenz; auch zweiter Wert der Abluftseite möglich |
-| `0xBA` | – | – | `val` 136–138 am 20.12., 132 → 135 in 13 min am 21.12. abends, 117 am 22.12. morgens: kein monotoner Zähler, Temperaturbezug offen (niedrige Konfidenz) | **Bedeutung offen**, nicht Abluft |
+| Ablufttemperatur mit Zehnteln (Kandidat) | `0xBA` | `4,7 + val/10` °C | an 18,3 °C (Display, 20.12.) angepasst; passt danach an vier Zeitpunkten zu `0xAC`, siehe unten | mittlere Konfidenz, **1 Displaypunkt** |
 | `0xBC` | – | – | kommt und geht in Blöcken | nicht Filterwarnung |
 
 **Plausibilität am 2026-12-22, ca. 09:25 (ohne Ablesung am Display):** `0xAC` = 16 bei Raumtemperaturen von 16,5–18 °C nach der Nachtabsenkung (Vorabend: 18). `0xA6` = 8 bei ca. 5–6 °C außen. Das stützt beide Zuordnungen, ersetzt aber keinen zweiten Displaypunkt.
 
 **`0xA6` ist vermutlich die angesaugte Außenluft vor dem Wärmetauscher** (mittlere bis hohe Konfidenz), obwohl in der Sitzung zu Z2 „Zuluft 10“ notiert wurde. Z2 hat laut Anleitung drei Zeilen: Frischluft, Ablufttemp., Zulufttemp.; „Frischluft“ wurde nicht notiert. Der Wert liegt nahe an der Außentemperatur und weit unter der Abluft. Hinter einem arbeitenden Wärmetauscher wäre er deutlich höher. Test: Verlauf von `0xA6` über einige Tage gegen einen Außenfühler legen. Einen Wirkungsgrad daraus nur als vorläufig ausgeben.
+
+**`0xA0`/`0xA2` = eingesparte Heizleistung in Watt:** Der Wert folgt `0,34 · Luftmenge · (Zuluft − Außenluft)`. Bei Stufenwechseln ändert er sich genau im Verhältnis der Luftmengen, zwischen den Tagen mit den Temperaturen.
+
+| Zeitpunkt | Wert | Wert / (0,34 · m³/h) | `0xAA` − `0xA6` | `0xAC` − `0xA6` |
+|---|---|---|---|---|
+| 20.12., Stufen 1–4 | 126 / 162 / 234 / 306 | 5,3 K | 6 K | 6 K |
+| 21.12., Stufen 1–3 | 174 / 224 / 323 | 7,3 K | 7 K | 8 K |
+| 22.12., 09:24, Stufe 1 | 174 | 7,3 K | 8 K | 8 K |
+| 22.12., 14:14, Stufe 1 | 117 | 4,9 K | 5 K | 5 K |
+
+Die Differenzen aus ganzen Grad haben bis zu ±1 K Fehler. Die Sitzung vom 21.12. spricht für `0xAA` (oder `0xA8`) als Zuluft und gegen `0xAC`. Der Faktor 0,34 ist angenommen, nicht gemessen. Test: Info-Seite „aktuell eingesparte Heizleistung“ (Taste Menü aus der Standardanzeige) mit dem Buswert vergleichen.
+
+**`0xBA` als Abluft mit Zehnteln:** Die Standardanzeige zeigt die Abluft mit einer Nachkommastelle, `0xAC` liefert nur ganze Grad. Mit `4,7 + val/10` ergeben sich 18,3–18,5 am 20.12. (`0xAC` = 18), 17,9–18,2 am 21.12. (18), 16,5 am 22.12. um 09:24 (16) und 18,3 um 14:14 (18). Der letzte Wert lag im vorher angegebenen Erwartungsbereich. Die ältere Umrechnung `(roh − 192) · 0,1` hatte die falsche Richtung und bleibt widerlegt. Der Versatz 4,7 ist nur an einem Displaywert festgemacht.
 
 **Kurzer Polling-Zyklus: Das Gerät fragt zeitweise schneller ab, und der alte Decoder verlor dabei Frames** (am ESP bestätigt, 2026-12-22). Dass Adressen fehlten, lag also vermutlich am Decoder, das schnellere Tempo am Gerät. Bis 2026-12-22 verlangte der Decoder eine Pause ≥ 8 U vor jedem Frame. Frames mit kürzerer Pause verschmolzen und gingen verloren. Belege:
 
@@ -149,7 +162,7 @@ Aussagen oben zu kurzen Zyklen und fehlenden Adressen sind damit **überholt**: 
 
 Kurze Zyklen traten fast nur zusammen mit `0xBC` auf (je nach Zählweise 128 von 133 oder 124 von 124). Der Grund ist **offen**. Die zusätzliche Adresse erklärt es nicht: Volle Zyklen mit `0xBC` sind länger, nicht dichter.
 
-Zuvor als Hypothese geführt und damit **überholt**: `0xB2` = Abluft-Drehzahl (richtig: Lo-Byte der **Zuluft**-Drehzahl), `0xB6` = Zuluft (richtig: Lo-Byte der **Abluft**), Faktoren 4,2 und 4,4, `0xBA` als Ablufttemperatur, `0xB2`/`0xB6` als Uhrzeit.
+Zuvor als Hypothese geführt und damit **überholt**: `0xB2` = Abluft-Drehzahl (richtig: Lo-Byte der **Zuluft**-Drehzahl), `0xB6` = Zuluft (richtig: Lo-Byte der **Abluft**), Faktoren 4,2 und 4,4, `0xBA` mit der Umrechnung `(roh − 192) · 0,1`, `0xA0`/`0xA2` als Luftmengen-Vorgabe, `0xB2`/`0xB6` als Uhrzeit.
 
 ## Angaben aus der Anleitung
 
@@ -166,7 +179,7 @@ Quelle: Installations- und Wartungsanleitung Logavent HRV21 V2/31/41, 6 720 649 
 ## Hypothesen (mittlere Konfidenz, nicht gesichert)
 
 - **D0-Bit = Richtungs-Flag:** gerade Adresse = Wert vom Gerät, ungerade = Vorgabe vom Bedienteil. Dafür spricht, dass `0xB7` (Sollwert) und `0xBD`/`0xB9` (Stufe) ungerade sind. Ob das für alle ungeraden Adressen gilt, ist nicht geprüft. Dazu passt ein Tri-State-Puffer (HEF40098) im Bedienteil. Das ist eine Deutung, kein Beleg; ein Gegenbeispiel wurde nicht gesucht.
-- ~~0xBA = Ablufttemperatur~~ *(überholt: 0xBA driftet in kleinen Schritten, Bedeutung offen; die Abluft-Kandidaten sind `0xAC`)*.
+- 0xBA = Ablufttemperatur mit Zehnteln: am 2026-12-22 mit neuer Umrechnung wieder aufgenommen, siehe „Zahlenformat und dekodierte Register“.
 - ~~0xBC = Filterwarnung~~ (siehe Beobachtungen: durch die Sitzung vom 2026-12-21 nicht gestützt, 0xBC fehlte bei aktiver Warnung).
 
 Geplante Messungen: [experiments.md](experiments.md).
