@@ -53,7 +53,7 @@ Hinweis: Billige Saleae-Klone brechen manchmal nach 5–7 s ab (`Device only sen
 ```
 
 - **Gemeinsame Masse** ist Pflicht (Klemme 1 ↔ GND des ESP).
-- **1-kΩ-Widerstände** in beide Signalleitungen als Strombegrenzung zum Schutz der GPIOs.
+- **1-kΩ-Widerstände** in beide Signalleitungen als Strombegrenzung zum Schutz der GPIOs **und des Busses**: Ist der ESP stromlos oder ein Pin versehentlich als Ausgang geschaltet, begrenzen sie den Strom auf wenige mA. Zum Lesen sind sie nicht nötig, an einer HRV21 läuft es bisher auch ohne (kurz erprobt, kein Langzeittest). Empfohlen bleiben sie.
 - **Pegel prüfen:** Ein ESP32 verträgt höchstens 3,3 V. Miss die Signalpegel am Gerät, bevor du den ESP anschließt. Liegt der High-Pegel über 3,3 V, brauchst du einen Spannungsteiler oder Pegelwandler.
 - **Stromversorgung des ESP:** Zum Testen ein **USB-Netzteil** (nur GND und die Signalleitungen vom Bus). Für den Dauerbetrieb aus den 12 V des Bus siehe den nächsten Abschnitt.
 - Kein Protokollbaustein nötig: Der Bus ist **kein RS-485/UART**, sondern 3,3-V-Logik; der ESP liest direkt.
@@ -64,16 +64,18 @@ Siehe [../esphome/README.md](../esphome/README.md).
 
 ## ESP aus den 12 V des Bus versorgen
 
-**Nie 12 V direkt an den ESP oder an den VIN-/5V-Pin eines DevKits anlegen.** Auf vielen DevKits sitzt dort ein Linearregler (AMS1117), der aus 12 V mehrere Watt Wärme macht, oder der Pin verträgt nur 5 V.
+**Nie 12 V direkt an den ESP oder an den VIN-/5V-Pin eines DevKits anlegen.** Auf vielen DevKits sitzt dort ein Linearregler (AMS1117), der die Differenz verheizt: (12 − 3,3) V · ca. 0,1 A sind im Mittel **rund 0,9 W**, in WLAN-Spitzen kurz mehrere Watt. Für das kleine Bauteil ist das im Dauerbetrieb sehr heiß. Andere Platinen haben Regler oder Kondensatoren, die 12 V gar nicht vertragen. Dass es zunächst läuft, sagt deshalb wenig über den Dauerbetrieb.
 
-Aufbau:
+**Ausnahme: Platinen mit Hohlsteckerbuchse und eigenem Spannungsregler.** Ist die Buchse laut Hersteller für 12 V ausgelegt (z. B. „bis 16 V“), dürfen die 12 V dort hinein, ein zusätzlicher Step-down entfällt. So läuft es an einer HRV21 (bisher kurz erprobt).
 
-```
- Klemme 2 (+12 V) ──[ Sicherung/PTC 500 mA ]──► Step-down-Modul (auf 5,0 V eingestellt) ──► 5V/VIN des ESP
- Klemme 1 (GND)   ───────────────────────────► Modul-GND ───────────────────────────────► GND des ESP
- Klemme 3 (D0)    ──[ 1 kΩ ]──► GPIO 18
- Klemme 4 (D1)    ──[ 1 kΩ ]──► GPIO 19
-```
+- Polung der Buchse prüfen, meist Plus innen.
+- Sicherung in der 12-V-Leitung trotzdem vorsehen.
+- Nach etwa 30 Minuten Betrieb die Temperatur des Reglers prüfen. Die Angabe „bis 16 V“ sagt nichts über die Erwärmung: Ein Schaltregler (mit Spule daneben) bleibt kühl, ein Linearregler kann bei 12 V sehr heiß werden.
+- Die Ausnahme gilt nur für die Buchse, **nicht** für den 5V/VIN-Pin derselben Platine.
+
+Aufbau für DevKits ohne eine solche Buchse:
+
+![Schaltplan: 12 V über Sicherung und Step-down auf 5 V, D0 und D1 über je 1 kΩ an GPIO 18 und 19](img/verdrahtung.svg)
 
 - **Step-down-Wandler** 12 V → 5 V, mindestens 1 A, möglichst ein fertiges Modul mit Spule und Eingangs-/Ausgangskondensator. Den Ausgang **vor dem Anschluss des ESP** mit dem Multimeter auf 5,0 V prüfen.
 - **Sicherung oder PTC** (z. B. 500 mA) in die 12-V-Leitung, damit ein Kurzschluss das Steuergerät nicht belastet.

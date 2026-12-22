@@ -22,11 +22,11 @@ views:
               width: 18%
               display: block
               text-align: center
-              font-size: clamp(12px,1.7vw,20px)
+              font-size: 13px
               font-weight: '600'
               line-height: '1.1'
               white-space: nowrap
-              overflow: hidden
+              overflow: visible
             tap_action:
               action: more-info
               entity: sensor.hrv21_aussenluft_vermutlich
@@ -39,11 +39,11 @@ views:
               width: 18%
               display: block
               text-align: center
-              font-size: clamp(12px,1.7vw,20px)
+              font-size: 13px
               font-weight: '600'
               line-height: '1.1'
               white-space: nowrap
-              overflow: hidden
+              overflow: visible
             tap_action:
               action: more-info
               entity: sensor.hrv21_abluft_genau_vorlaufig
@@ -56,11 +56,11 @@ views:
               width: 18%
               display: block
               text-align: center
-              font-size: clamp(12px,1.7vw,20px)
+              font-size: 13px
               font-weight: '600'
               line-height: '1.1'
               white-space: nowrap
-              overflow: hidden
+              overflow: visible
             tap_action:
               action: more-info
               entity: sensor.hrv21_zuluft_kandidat
@@ -73,11 +73,11 @@ views:
               width: 16%
               display: block
               text-align: center
-              font-size: clamp(11px,1.5vw,16px)
+              font-size: 13px
               font-weight: '600'
               line-height: '1.1'
               white-space: nowrap
-              overflow: hidden
+              overflow: visible
             tap_action:
               action: more-info
               entity: sensor.hrv21_zuluft_drehzahl
@@ -90,11 +90,11 @@ views:
               width: 16%
               display: block
               text-align: center
-              font-size: clamp(11px,1.5vw,16px)
+              font-size: 13px
               font-weight: '600'
               line-height: '1.1'
               white-space: nowrap
-              overflow: hidden
+              overflow: visible
             tap_action:
               action: more-info
               entity: sensor.hrv21_abluft_drehzahl
@@ -107,11 +107,11 @@ views:
               width: 20%
               display: block
               text-align: center
-              font-size: clamp(16px,2.4vw,28px)
+              font-size: 15px
               font-weight: '700'
               line-height: '1.1'
               white-space: nowrap
-              overflow: hidden
+              overflow: visible
               color: '#ffffff'
             tap_action:
               action: more-info
@@ -125,11 +125,11 @@ views:
               width: 20%
               display: block
               text-align: center
-              font-size: clamp(13px,1.9vw,22px)
+              font-size: 15px
               font-weight: '600'
               line-height: '1.1'
               white-space: nowrap
-              overflow: hidden
+              overflow: visible
               color: '#ffffff'
             tap_action:
               action: more-info
@@ -143,11 +143,11 @@ views:
               width: 18%
               display: block
               text-align: center
-              font-size: clamp(12px,1.7vw,20px)
+              font-size: 13px
               font-weight: '600'
               line-height: '1.1'
               white-space: nowrap
-              overflow: hidden
+              overflow: visible
             tap_action:
               action: more-info
               entity: sensor.hrv21_luftungsstufe
@@ -160,11 +160,11 @@ views:
               width: 18%
               display: block
               text-align: center
-              font-size: clamp(12px,1.7vw,20px)
+              font-size: 13px
               font-weight: '600'
               line-height: '1.1'
               white-space: nowrap
-              overflow: hidden
+              overflow: visible
             tap_action:
               action: more-info
               entity: sensor.hrv21_luftmenge
@@ -177,10 +177,10 @@ views:
               width: 96%
               display: block
               text-align: center
-              font-size: clamp(9px,1.5vw,13px)
+              font-size: 11px
               color: var(--secondary-text-color)
               white-space: nowrap
-              overflow: hidden
+              overflow: visible
             tap_action:
               action: none
       - type: grid

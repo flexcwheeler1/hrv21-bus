@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1110 332" font-family="Segoe UI,Roboto,Helvetica,Arial,sans-serif" role="img" aria-label="Signalverlauf von D0 und D1 für einen Frame mit 8 Bit Adresse, 9 Bit Daten und 2 Padding-Bits">
+<!-- SPDX-License-Identifier: CC-BY-4.0 -->
+<rect width="1110" height="332" rx="10" fill="#ffffff"/>
+<text x="30" y="34" font-size="18" fill="#1f2937" text-anchor="start" font-weight="600">Ein Frame aus captures/stufe_a.sr: Adresse 0xBD (Lüftungsstufe)</text>
+<rect x="167.6" y="140" width="45.9" height="112" fill="#dbeafe" stroke="#fff" stroke-width="1.5"/>
+<text x="190.5" y="242" font-size="17" fill="#1f2937" text-anchor="middle" font-weight="600">1</text>
+<rect x="213.5" y="140" width="45.9" height="112" fill="#dbeafe" stroke="#fff" stroke-width="1.5"/>
+<text x="236.4" y="242" font-size="17" fill="#1f2937" text-anchor="middle" font-weight="600">0</text>
+<rect x="259.4" y="140" width="45.9" height="112" fill="#dbeafe" stroke="#fff" stroke-width="1.5"/>
+<text x="282.3" y="242" font-size="17" fill="#1f2937" text-anchor="middle" font-weight="600">1</text>
+<rect x="305.3" y="140" width="45.9" height="112" fill="#dbeafe" stroke="#fff" stroke-width="1.5"/>
+<text x="328.2" y="242" font-size="17" fill="#1f2937" text-anchor="middle" font-weight="600">1</text>
+<rect x="351.2" y="140" width="45.9" height="112" fill="#dbeafe" stroke="#fff" stroke-width="1.5"/>
+<text x="374.1" y="242" font-size="17" fill="#1f2937" text-anchor="middle" font-weight="600">1</text>
+<rect x="397.1" y="140" width="45.9" height="112" fill="#dbeafe" stroke="#fff" stroke-width="1.5"/>
+<text x="420.1" y="242" font-size="17" fill="#1f2937" text-anchor="middle" font-weight="600">1</text>
+<rect x="443.0" y="140" width="45.9" height="112" fill="#dbeafe" stroke="#fff" stroke-width="1.5"/>
+<text x="466.0" y="242" font-size="17" fill="#1f2937" text-anchor="middle" font-weight="600">0</text>
+<rect x="488.9" y="140" width="45.9" height="112" fill="#dbeafe" stroke="#fff" stroke-width="1.5"/>
+<text x="511.9" y="242" font-size="17" fill="#1f2937" text-anchor="middle" font-weight="600">1</text>
+<rect x="534.8" y="140" width="45.9" height="112" fill="#dcfce7" stroke="#fff" stroke-width="1.5"/>
+<text x="557.8" y="242" font-size="17" fill="#1f2937" text-anchor="middle" font-weight="600">1</text>
+<rect x="580.7" y="140" width="45.9" height="112" fill="#dcfce7" stroke="#fff" stroke-width="1.5"/>
+<text x="603.7" y="242" font-size="17" fill="#1f2937" text-anchor="middle" font-weight="600">0</text>
+<rect x="626.6" y="140" width="45.9" height="112" fill="#dcfce7" stroke="#fff" stroke-width="1.5"/>
+<text x="649.6" y="242" font-size="17" fill="#1f2937" text-anchor="middle" font-weight="600">1</text>
+<rect x="672.6" y="140" width="45.9" height="112" fill="#dcfce7" stroke="#fff" stroke-width="1.5"/>
+<text x="695.5" y="242" font-size="17" fill="#1f2937" text-anchor="middle" font-weight="600">1</text>
+<rect x="718.5" y="140" width="45.9" height="112" fill="#dcfce7" stroke="#fff" stroke-width="1.5"/>
+<text x="741.4" y="242" font-size="17" fill="#1f2937" text-anchor="middle" font-weight="600">1</text>
+<rect x="764.4" y="140" width="45.9" height="112" fill="#dcfce7" stroke="#fff" stroke-width="1.5"/>
+<text x="787.3" y="242" font-size="17" fill="#1f2937" text-anchor="middle" font-weight="600">0</text>
+<rect x="810.3" y="140" width="45.9" height="112" fill="#dcfce7" stroke="#fff" stroke-width="1.5"/>
+<text x="833.2" y="242" font-size="17" fill="#1f2937" text-anchor="middle" font-weight="600">1</text>
+<rect x="856.2" y="140" width="45.9" height="112" fill="#dcfce7" stroke="#fff" stroke-width="1.5"/>
+<text x="879.1" y="242" font-size="17" fill="#1f2937" text-anchor="middle" font-weight="600">1</text>
+<rect x="902.1" y="140" width="45.9" height="112" fill="#dcfce7" stroke="#fff" stroke-width="1.5"/>
+<text x="925.1" y="242" font-size="17" fill="#1f2937" text-anchor="middle" font-weight="600">0</text>
+<rect x="948.0" y="140" width="45.9" height="112" fill="#e5e7eb" stroke="#fff" stroke-width="1.5"/>
+<text x="971.0" y="242" font-size="17" fill="#1f2937" text-anchor="middle" font-weight="600">1</text>
+<rect x="993.9" y="140" width="45.9" height="112" fill="#e5e7eb" stroke="#fff" stroke-width="1.5"/>
+<text x="1016.9" y="242" font-size="17" fill="#1f2937" text-anchor="middle" font-weight="600">1</text>
+<polyline points="70.0,110 104.4,110 104.4,70 127.5,70 127.5,110 162.1,110 162.1,70 185.2,70 185.2,110 196.7,110 196.7,70 231.3,70 231.3,110 242.8,110 242.8,70 277.3,70 277.3,110 288.8,110 288.8,70 323.4,70 323.4,110 334.9,110 334.9,70 369.4,70 369.4,110 380.9,110 380.9,70 415.5,70 415.5,110 427.0,110 427.0,70 461.5,70 461.5,110 473.0,110 473.0,70 507.6,70 507.6,110 519.1,110 519.1,70 553.6,70 553.6,110 565.1,110 565.1,70 599.8,70 599.8,110 611.3,110 611.3,70 645.9,70 645.9,110 657.3,110 657.3,70 691.9,70 691.9,110 703.4,110 703.4,70 737.9,70 737.9,110 749.4,110 749.4,70 784.0,70 784.0,110 795.5,110 795.5,70 830.1,70 830.1,110 841.6,110 841.6,70 876.1,70 876.1,110 887.6,110 887.6,70 922.2,70 922.2,110 933.7,110 933.7,70 968.2,70 968.2,110 979.7,110 979.7,70 1014.3,70 1014.3,110 1037.3,110 1037.3,70 1060.4,70 1060.4,110 1080,110" fill="none" stroke="#2563eb" stroke-width="2.5" stroke-linejoin="round"/>
+<polyline points="70.0,205 115.9,205 115.9,165 139.1,165 139.1,205 150.5,205 150.5,165 219.8,165 219.8,205 265.8,205 265.8,165 450.1,165 450.1,205 496.1,205 496.1,165 588.2,165 588.2,205 634.3,205 634.3,165 772.6,165 772.6,205 818.6,205 818.6,165 910.7,165 910.7,205 956.5,205 956.5,165 1025.9,165 1025.9,205 1048.9,205 1048.9,165 1072.0,165 1072.0,205 1080,205" fill="none" stroke="#15803d" stroke-width="2.5" stroke-linejoin="round"/>
+<text x="28" y="95" font-size="18" fill="#2563eb" text-anchor="start" font-weight="600">D0</text>
+<text x="28" y="190" font-size="18" fill="#15803d" text-anchor="start" font-weight="600">D1</text>
+<text x="351.2" y="277" font-size="15" fill="#1d4ed8" text-anchor="middle" font-weight="600">8 Bit Adresse = 0xBD</text>
+<text x="741.4" y="277" font-size="15" fill="#15803d" text-anchor="middle" font-weight="600">9 Bit Daten: val = 255 − 118 = 137</text>
+<text x="993.9" y="277" font-size="15" fill="#4b5563" text-anchor="middle" font-weight="600">Padding</text>
+<text x="30" y="312" font-size="15" fill="#4b5563" text-anchor="start" font-weight="400">val − 136 = Stufe 1. D0 gibt den Takt vor, D1 trägt die Daten. Ein Bit dauert 4 U = 2,83 ms, der ganze Frame etwa 59 ms.</text>
+</svg>
