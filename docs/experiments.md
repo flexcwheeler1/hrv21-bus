@@ -9,10 +9,17 @@ Reihenfolge ist Absicht. Neue Mitschnitte unter `captures/` ablegen (kurz, 5 s p
 - Dateiname und Notiz je Capture: Seite, angezeigter Wert, Uhrzeit.
 - Auswertung: Adressliste je Seite mit einem Ruhe-Capture vergleichen (`hrv_decode.py diff RUHE SEITE`). Gesucht werden **neue Adressen oder geänderte Werte** gegenüber Ruhe.
 
-## b) Zweiter und dritter Skalenpunkt für 0xBA
+## b) Zweiter Displaypunkt für die Temperaturen (0xA6, 0xAC)
 
-- Bisher 1 gesicherter Punkt (375 ↔ 18,3 °C). Für eine lineare Skala sind **mindestens 3 Punkte** nötig.
-- Mitschnitt jeweils bei **deutlich anderer** Anzeigetemperatur (z. B. morgens und mittags, Abluft bei geöffnetem Fenster nur, wenn das für die Anlage unkritisch ist) mit Notiz des angezeigten Werts und der Uhrzeit.
+- Seite Z2 fotografieren und **alle drei Zeilen** (Frischluft, Ablufttemp., Zulufttemp.) mit `val` von `0xA6`, `0xA8`, `0xAA` und `0xAC` zur selben Zeit vergleichen. Am besten, wenn Zuluft und Abluft am Display verschieden sind.
+- Seite „aktuell eingesparte Heizleistung“ mit ablesen und mit 0,34 · Luftmenge · (Zuluft − Außenluft) vergleichen.
+- `0xA6` über einige Tage gegen einen Außenfühler legen: Läuft er mit, ist es die angesaugte Außenluft.
+- `0xBA`: Temperatur der Standardanzeige (mit Zehntel) und Rohwert gleichzeitig notieren, am besten bei deutlich anderer Temperatur als 18,3 °C. Prüft `4,7 + val/10`.
+- `0xA0`/`0xA2`: Info-Seite „eingesparte Heizleistung“ und Buswert gleichzeitig notieren.
+
+## b2) Kurzer Polling-Zyklus (erledigt am 2026-12-22, war ein Decoderfehler, siehe protocol.md)
+
+- Nach dem Update der Frame-Erkennung (Pausen ab 3 U) mindestens 1 Stunde laufen lassen, dann `invalid`, `short`, `full` und `b6gap` ablesen. Erwartung: `invalid` und `short` nahe 0, `b6gap` wenige Sekunden. Bleibt `short` hoch, ist der kurze Zyklus doch ein Gerätezustand.
 
 ## c) Pegel von D1 messen (vor Dauerbetrieb am ESP)
 

@@ -1,0 +1,124 @@
+# SPDX-License-Identifier: MIT
+# HRV21 (Buderus Logavent) - Package Teil 2: Waermerueckgewinnung, VORLAEUFIG
+# Braucht packages/hrv21.yaml (Alias-Sensoren sensor.hrv21_...).
+#
+# Die Zuordnung der Register ist NICHT bestaetigt (Display Seite Z2):
+#   Aussenluft = Register A6 (vermutlich), Abluft = Register BA (Kandidat, mit Zehnteln), Zuluft = Register AA (Kandidat).
+# Rueckgewonnene Leistung = Geraetewert (Register A0/A2, vermutlich eingesparte Heizleistung in W). Abluft genau aus Register BA.
+# Herstellermaximum des Waermetauschers: 88 %. Werte darueber deuten auf Rundung (der Bus liefert nur ganze Grad)
+# oder auf eine falsche Zuordnung hin. Zeigen Zuluft und Abluft denselben Wert, ist der Wirkungsgrad aussagelos.
+#
+# Hinweis: statistics, integration und utility_meter sind YAML-Platforms. Sie werden nur beim START von Home Assistant
+# geladen (kein "Neu laden"). Nach dem ersten Einbau also Home Assistant neu starten.
+
+template:
+  - sensor:
+      # ===== Punkt 3: Rueckgewonnene Leistung direkt aus dem Geraetewert (sensor.hrv21_eingesparte_heizleistung_gerat = Eingesparte Heizleistung (Gerät), Alias in hrv21.yaml, Register A0/A2, in W) =====
+      - name: "HRV21 Rückgewonnene Leistung (vorläufig)"
+        unique_id: hrv21_rueckgewonnene_leistung
+        unit_of_measurement: "W"
+        device_class: power
+        state_class: measurement
+        icon: mdi:heat-wave
+        availability: "{{ states('sensor.hrv21_eingesparte_heizleistung_gerat') | is_number }}"
+        state: "{{ [states('sensor.hrv21_eingesparte_heizleistung_gerat') | float(0), 0] | max | round(1) }}"
+      # Temperaturanhebung aus dem Geraetewert: P / (0,34 * Luftmenge) in K. Luftmenge und Leistung muessen aus demselben Moment stammen:
+      # nach einem Stufenwechsel (Luftmenge wechselt sofort, die Leistung des Geraets folgt) 60 s lang nicht gueltig.
+      - name: "HRV21 Temperaturanhebung (vorläufig)"
+        unique_id: hrv21_temperaturanhebung
+        unit_of_measurement: "K"
+        state_class: measurement
+        icon: mdi:thermometer-plus
+        availability: >-
+          {{ states('sensor.hrv21_eingesparte_heizleistung_gerat') | is_number
+             and states('sensor.hrv21_luftmenge') | float(0) > 0
+             and (now() - states.sensor.hrv21_luftmenge.last_changed).total_seconds() > 60 }}
+        state: >-
+          {{ (states('sensor.hrv21_eingesparte_heizleistung_gerat') | float(0) / (0.34 * states('sensor.hrv21_luftmenge') | float(1))) | round(2) }}
+      - name: "HRV21 Abluft minus Außenluft (vorläufig)"
+        unique_id: hrv21_abluft_minus_aussenluft
+        unit_of_measurement: "K"
+        state_class: measurement
+        icon: mdi:thermometer-minus
+        availability: "{{ states('sensor.hrv21_abluft_genau_vorlaufig') | is_number and states('sensor.hrv21_aussenluft_vermutlich') | is_number }}"
+        state: "{{ (states('sensor.hrv21_abluft_genau_vorlaufig') | float(0) - states('sensor.hrv21_aussenluft_vermutlich') | float(0)) | round(2) }}"
+      # Waermerueckgewinnungsgrad = Mittel(Temperaturanhebung) / Mittel(Abluft - Außenluft) * 100, beide ueber 24 h;
+      # nur gueltig bei Mittel(Abluft - Außenluft) >= 5 K; nicht auf 100 % gekappt
+      - name: "HRV21 Wärmerückgewinnungsgrad (vorläufig)"
+        unique_id: hrv21_whrg
+        unit_of_measurement: "%"
+        state_class: measurement
+        icon: mdi:percent
+        availability: >-
+          {% set z = states('sensor.hrv21_temperaturanhebung_mittel_24_h_vorlaufig') %}
+          {% set n = states('sensor.hrv21_abluft_minus_aussenluft_mittel_24_h_vorlaufig') %}
+          {{ z | is_number and n | is_number and n | float(0) >= 5 }}
+        state: >-
+          {% set z = states('sensor.hrv21_temperaturanhebung_mittel_24_h_vorlaufig') | float(0) %}
+          {% set n = states('sensor.hrv21_abluft_minus_aussenluft_mittel_24_h_vorlaufig') | float(1) %}
+          {{ (z / n * 100) | round(1) }}
+        attributes:
+          ueber_herstellermaximum_88: >-
+            {% set z = states('sensor.hrv21_temperaturanhebung_mittel_24_h_vorlaufig') | float(0) %}
+            {% set n = states('sensor.hrv21_abluft_minus_aussenluft_mittel_24_h_vorlaufig') | float(0) %}
+            {{ n >= 5 and (z / n * 100) > 88 }}
+
+      # Anzeigewerte fuer die Uebersichtsgrafik (picture-elements, state-label mit attribute): ohne Nachkommastellen, "–" statt "Nicht verfuegbar",
+      # Wirkungsgrad ueber 88 % als "≥ 88 %". Die Rohsensoren bleiben unveraendert.
+      - name: "HRV21 Anzeige Übersicht"
+        unique_id: hrv21_anzeige_uebersicht
+        icon: mdi:eye
+        state: "ok"
+        attributes:
+          hinweis: "vorläufig, Temperatur-Zuordnung am Display nicht bestätigt"
+          aussen: "{{ (states('sensor.hrv21_aussenluft_vermutlich') | float(0) | round(0) | int ~ ' °C') if states('sensor.hrv21_aussenluft_vermutlich') | is_number else '–' }}"
+          abluft: "{{ (states('sensor.hrv21_abluft_genau_vorlaufig') | float(0) | round(1) | string | replace('.', ',') ~ ' °C') if states('sensor.hrv21_abluft_genau_vorlaufig') | is_number else '–' }}"
+          zuluft: "{{ (states('sensor.hrv21_zuluft_kandidat') | float(0) | round(0) | int ~ ' °C') if states('sensor.hrv21_zuluft_kandidat') | is_number else '–' }}"
+          rpm_zuluft: "{{ states('sensor.hrv21_zuluft_drehzahl') | float(0) | round(0) | int if states('sensor.hrv21_zuluft_drehzahl') | is_number else '–' }}"
+          rpm_abluft: "{{ states('sensor.hrv21_abluft_drehzahl') | float(0) | round(0) | int if states('sensor.hrv21_abluft_drehzahl') | is_number else '–' }}"
+          stufe: "{{ states('sensor.hrv21_luftungsstufe') | int(0) if states('sensor.hrv21_luftungsstufe') | is_number else '–' }}"
+          luftmenge: "{{ (states('sensor.hrv21_luftmenge') | float(0) | round(0) | int ~ ' m³/h') if states('sensor.hrv21_luftmenge') | is_number else '–' }}"
+          leistung: "{{ (states('sensor.hrv21_ruckgewonnene_leistung_vorlaufig') | float(0) | round(0) | int ~ ' W') if states('sensor.hrv21_ruckgewonnene_leistung_vorlaufig') | is_number else '–' }}"
+          wirkungsgrad: >-
+            {% set v = states('sensor.hrv21_warmeruckgewinnungsgrad_vorlaufig') %}
+            {% if v | is_number %}{{ '≥ 88 %' if v | float(0) > 88 else (v | float(0) | round(0) | int ~ ' %') }}{% else %}–{% endif %}
+
+sensor:
+  # 24-h-Mittel (Zeitgewichtung der Stufen): Zaehler und Nenner des Wirkungsgrads
+  - platform: statistics
+    name: "HRV21 Temperaturanhebung Mittel 24 h (vorläufig)"
+    unique_id: hrv21_temperaturanhebung_mittel_24h
+    entity_id: sensor.hrv21_temperaturanhebung_vorlaufig
+    state_characteristic: average_step
+    keep_last_sample: true
+    sampling_size: 5000
+    max_age:
+      hours: 24
+    precision: 2
+  - platform: statistics
+    name: "HRV21 Abluft minus Außenluft Mittel 24 h (vorläufig)"
+    unique_id: hrv21_abluft_minus_aussenluft_mittel_24h
+    entity_id: sensor.hrv21_abluft_minus_aussenluft_vorlaufig
+    state_characteristic: average_step
+    keep_last_sample: true
+    sampling_size: 5000
+    max_age:
+      hours: 24
+    precision: 2
+  # Rueckgewonnene Energie: Integral der Leistung (Methode links), in kWh
+  - platform: integration
+    name: "HRV21 Rückgewonnene Energie (vorläufig)"
+    unique_id: hrv21_rueckgewonnene_energie
+    source: sensor.hrv21_ruckgewonnene_leistung_vorlaufig
+    method: left
+    max_sub_interval:
+      minutes: 5
+    unit_prefix: k
+    unit_time: h
+    round: 3
+
+utility_meter:
+  hrv21_ruckgewonnene_energie_heute:
+    name: "HRV21 Rückgewonnene Energie heute (vorläufig)"
+    source: sensor.hrv21_ruckgewonnene_energie_vorlaufig
+    cycle: daily

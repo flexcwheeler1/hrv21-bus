@@ -1,6 +1,6 @@
 # Hardware-Notizen: Bedienteil
 
-Beobachtungen an einem Bedienteil (Fotos vom 20.12.2026). Alles, was hier steht, ist von der Platine abgelesen; Funktionen sind, wo gekennzeichnet, nur vermutet.
+Beobachtungen an einem Bedienteil (Fotos vom 20. und 21.12.2026). Alles, was hier steht, ist von der Platine abgelesen; Funktionen sind, wo gekennzeichnet, nur vermutet.
 
 ## Platine
 
@@ -10,7 +10,11 @@ Beobachtungen an einem Bedienteil (Fotos vom 20.12.2026). Alles, was hier steht,
 
 - Aufdruck auf der Leiterplatte: **„HERMES elektronik GmbH“**.
 - Controller: 44-poliges QFP (vermutlich), Aufdruck **„HERMES 191178A“**. Ein Datenblatt dazu ist nicht bekannt.
-- 16-poliger SOIC-Baustein neben dem Anschluss (Typ auf dem Foto nicht lesbar; *vermutet*: Treiber oder Schieberegister).
+- 16-poliger SOIC-Baustein neben dem Anschluss: **HEF40098BT** (NXP; mittlere bis hohe Konfidenz, vom Foto gelesen), sechs invertierende Puffer mit Tri-State-Ausgängen. *Vermutet*: Treiber für die Signalleitungen.
+- **ST 24C02WP**: I²C-EEPROM, 2 kbit. *Vermutet*: Einstellungen und Zeitprogramme.
+- **78M05G**: 5-V-Regler, die Logik des Bedienteils läuft also mit 5 V. Taster nie mit 3,3 V oder 5 V beschalten, nur potentialfrei überbrücken.
+- **Batterie CR2430** für Uhr und Datum (Anleitung S. 40). Vor Lötarbeiten Stecker ziehen **und** Batterie entnehmen.
+- TO-92-Bauteil am unteren rechten Rand, nicht identifiziert (möglicherweise Temperaturfühler, niedrige Konfidenz).
 - Relais **Zettler AZ851-12** (12-V-Spule) auf der Platine; Funktion am Bus unklar (*vermutet*: gemeinsame Platine für mehrere Varianten).
 - Etikett mit Teilenummer (teilweise lesbar, `…718-223-610`) und Datumscode `09-06-04`.
 - Anschluss: 4-poliger Steckverbinder, Klemmen 1–4 (siehe `connecting.md`).
@@ -25,4 +29,4 @@ Beobachtungen an einem Bedienteil (Fotos vom 20.12.2026). Alles, was hier steht,
 ## Offene Fragen
 
 - Wer treibt D0 und D1? (Steuergerät vs. Bedienteil.)
-- Typ des 16-poligen ICs am Anschluss.
+- Typ und Funktion des TO-92-Bauteils.

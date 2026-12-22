@@ -2,7 +2,7 @@
 
 Liest den Bedienteil-Bus der Buderus Logavent HRV21 mit einem ESP32 mit und liefert Werte für Home Assistant.
 
-**Status: experimentell.** Die Komponente **kompiliert** (ESPHome 2026.12, ESP32, ESP-IDF), ist aber **noch nicht auf einem echten Bus getestet**. Das Dekodieren ist eine Übersetzung des Python-Decoders in `tools/hrv_decode.py`, der an echten Mitschnitten geprüft wurde. Rückmeldungen und Logs sind willkommen.
+**Status: experimentell.** Die Komponente **kompiliert** (ESPHome 2026.12, ESP32, ESP-IDF), und läuft seit 2026-12-22 an einer HRV21 (Stufe, Sollwert, Drehzahlen plausibel). Die Frame-Erkennung für kurze Pausen ist am Gerät bestätigt (rund 26 Frames je Zyklus, `invalid=0`). Das Dekodieren ist eine Übersetzung des Python-Decoders in `tools/hrv_decode.py`, der an echten Mitschnitten geprüft wurde. Rückmeldungen und Logs sind willkommen.
 
 ## Was sie liefert
 
@@ -10,25 +10,25 @@ Zahlenformat: `val(Adresse) = 255 − (niedrige 8 der 9 Datenbits)`, 16-Bit-Zahl
 
 | Entität | Quelle | Status |
 |---|---|---|
-| `stage` (Lüftungsstufe 1–4, 0 = aus) | `val(0xBD) − 136` (0xB9 als Gegenprobe); alle Bits 1 = Anlage aus. In Auto passt 0xBD nicht (siehe protocol.md), dort gilt 0xB9 | 1–4 gesichert, 0 = aus aus 1 Sitzung |
+| `stage` (Lüftungsstufe 1–4) | `val(0xBD) − 136` (0xB9 als Gegenprobe) | gesichert |
 | `setpoint` (Zuluft-Soll, °C, 0,1 Schritte) | `10 + val(0xB7)/10` | gesichert |
 | `exhaust_rpm`, `supply_rpm` | `val(0xB4)·256 + val(0xB6)`, `val(0xB0)·256 + val(0xB2)` | je 1 Punkt, plausibel. Median über 3 Werte, höchstens alle 30 s; nach 10 min ohne Update unbekannt |
-| `exhaust_temp`, `supply_temp` (Kandidaten) | `val(0xAC)`, `val(0xA6)` | je 1 Punkt, ganze Grad |
-| `saved_heat_raw` | `val(0xA0)·256 + val(0xA2)` | Kandidat „eingesparte Heizleistung“ (Display 159, Bus 159–161), roh |
-| `exhaust_raw` | `0xBA` | **Bedeutung offen** (nicht Abluft) |
+| `exhaust_temp`, `supply_temp` (Kandidaten) | `val(0xAC)`, `val(0xA6)` | je 1 Displaypunkt, ganze Grad. `supply_temp` ist trotz des Namens vermutlich die angesaugte **Außenluft**; der Name bleibt bis zur Bestätigung am Display. Kandidat für die Zuluft: `0xAA` über `raw`, `255 − (Rohwert mod 256)` |
+| `airflow_raw` | `val(0xA0)·256 + val(0xA2)` | trotz des Namens sehr wahrscheinlich die **eingesparte Heizleistung in Watt**; der Name bleibt aus Kompatibilität |
+| `exhaust_raw` | `0xBA` | Kandidat für die Abluft mit Zehnteln: `4,7 + (255 − roh mod 256)/10` °C |
 | `filter_warning` | ob `0xBC` im Zyklus ist | **keine** Filterwarnung, nicht für Automationen nutzen |
 
 Mit `log_frames: true` wird **jeder Frame** (Adresse + 9 Datenbits, Padding ignoriert) ins Log geschrieben, im selben Format wie `tools/hrv_decode.py frames`. Das ist gedacht, um weitere Adressen zuzuordnen.
 
 ## Weitere Rohwerte (`raw`)
 
-Mit `raw:` legst du beliebige Adressen als Sensoren an (9-Bit-Rohwert, nur bei Änderung veröffentlicht, mit `filters` begrenzbar). Gedacht zum Zuordnen weiterer Register über Verläufe im HA-Recorder (z. B. `0xA8`, `0xAA`, `0xAB`). Die früheren Umrechnungen aus `0xBA` und `0xB2`/`0xB6` mit eigenen Faktoren sind **widerlegt** und entfernt.
+Mit `raw:` legst du beliebige Adressen als Sensoren an (9-Bit-Rohwert, nur bei Änderung veröffentlicht). Kein `throttle` verwenden: Es verschluckt die Korrektur nach einem Lesefehler und hält den Fehlwert fest. Gedacht zum Zuordnen weiterer Register über Verläufe im HA-Recorder (z. B. `0xA8`, `0xAA`, `0xAB`). Die früheren Umrechnungen aus `0xBA` und `0xB2`/`0xB6` mit eigenen Faktoren sind **widerlegt** und entfernt.
 
 ## Diagnose (alles optional, bewusst wenige Entitäten)
 
 | Option | Inhalt |
 |---|---|
-| `diagnostics` (Textsensor) | alle Zähler in einer Zeile: `ok` (gültig dekodiert), `rejected` (D0-Adressbit passt nicht), `invalid` (D1 ruhig, abgeschnitten oder zu viele Flanken), `unknown_addr`, `overflow` (Flankenpuffer übergelaufen), `pad` (Padding ≠ `11`), `stage?` (unbekannter Wert bei 0xBD/0xB9), `bc?` (0xBC mit anderen Datenbits). Wird höchstens alle 30 s und nur bei Änderung veröffentlicht. |
+| `diagnostics` (Textsensor) | alle Zähler in einer Zeile: `ok` (gültig dekodiert), `rejected` (D0-Adressbit passt nicht), `bit8` (Datenbit 8 = 0, verrutschter Frame, verworfen), `no_reply` (Rahmen auf D0, aber D1 ruhig), `invalid` (zu viele Flanken), `unknown_addr`, `overflow` (Flankenpuffer übergelaufen), `pad` (Padding ≠ `11`), `stage?` (unbekannter Wert bei 0xBD/0xB9), `bc?` (0xBC mit anderen Datenbits), `short`/`full` (Polling-Zyklen ohne/mit 0xB6), `b6gap` (längste Pause zwischen zwei 0xB6-Frames seit dem Start; so alt kann die Abluft-Drehzahl werden). Wird höchstens alle 30 s und nur bei Änderung veröffentlicht. |
 | `bus_active` (Binärsensor, Heartbeat) | an, solange Frames gültig dekodiert werden; aus, wenn `bus_timeout` (Standard 10 s) kein Frame kam. Nur bei Änderung veröffentlicht. |
 | `frames_rejected`, `padding_anomalies` | dieselben Zähler einzeln als Sensoren (nur, falls du sie als Entität willst) |
 
@@ -46,13 +46,17 @@ Zum Testen ohne GitHub: Den Ordner `components/hrv21_bus/` neben die YAML legen 
 ## So funktioniert es
 
 - Zwei GPIO-Interrupts (beide Flanken) schreiben Zeitstempel (µs) in einen Ringpuffer.
-- Eine Pause von mindestens 8 Einheiten (5,66 ms) auf D0, gefolgt von einer steigenden Flanke, startet einen Frame. Basiseinheit U = 0,7075 ms.
+- Ein Frame startet mit der steigenden D0-Flanke nach einer Pause von mindestens 4,5 Einheiten, oder nach genau 42 D0-Runs, falls die Pause kürzer war (bis herab zu 3 Einheiten). Basiseinheit U = 0,7075 ms.
 - D1 wird bei 7,5 + 4·j Einheiten nach Frame-Start abgetastet (j = 0…18). Die ersten 8 Bit sind die Adresse, dann 9 Datenbits und 2 Padding-Bits (`11`).
 - Details und Befunde: [../docs/protocol.md](../docs/protocol.md).
+
+## Entprellung
+
+Stufe, Sollwert, Temperaturen und Rohwerte werden erst veröffentlicht, wenn dieselbe Adresse **zweimal hintereinander denselben Wert** liefert. Das kostet einen Polling-Zyklus (ca. 2 s), bei Adressen, die im kurzen Zyklus fehlen, auch länger. Die Drehzahlen ändern sich ständig und behalten stattdessen ihren Median über 3.
 
 ## Grenzen
 
 - Eine Prüfsumme wurde nicht gefunden. Als einzige Plausibilitätsprüfung wird das aus D0 gemessene Adressbit 0 gegen die dekodierte Adresse geprüft (`validate_d0`, Standard an); nicht passende Frames werden verworfen und im Diagnosesensor `frames_rejected` gezählt. Weicht das Padding von `11` ab, steigt `padding_anomalies`; der Frame wird trotzdem verwendet. Bei Störungen können vereinzelt falsche Werte erscheinen.
-- Die D0-Prüfung ist nur an Mitschnitten, nicht am ESP getestet. Kommt nach dem Flashen gar nichts an und `frames_rejected` steigt schnell, setze `validate_d0: false` und schick mir das Log.
+- Die D0-Prüfung läuft auch am ESP (im Betrieb unter 1 % verworfen). Kommt nach dem Flashen gar nichts an und `frames_rejected` steigt schnell, setze `validate_d0: false` und schick mir das Log.
 - Senden wird nicht unterstützt.
 - Temperaturen und Drehzahlen beruhen auf je einem Displaypunkt; `exhaust_raw` (0xBA) und `filter_warning` (0xBC) sind nicht zugeordnet.

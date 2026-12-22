@@ -28,7 +28,7 @@ CONF_VALIDATE_D0 = "validate_d0"
 CONF_RAW = "raw"
 CONF_EXHAUST_RPM = "exhaust_rpm"
 CONF_SUPPLY_RPM = "supply_rpm"
-CONF_AIRFLOW_RAW = "saved_heat_raw"
+CONF_AIRFLOW_RAW = "airflow_raw"
 CONF_SUPPLY_TEMP = "supply_temp"
 CONF_EXHAUST_TEMP = "exhaust_temp"
 CONF_ADDRESS = "address"
@@ -67,7 +67,7 @@ CONFIG_SCHEMA = cv.Schema(
             entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
         ),
         # Rohwerte (9 Bit) beliebiger Adressen als Sensoren, zum Zuordnen ueber Verlaeufe in HA.
-        # Tipp: mit "filters: - throttle: 10s" die Datenmenge begrenzen.
+        # Veroeffentlicht wird nur bei Aenderung und nach zwei gleichen Werten. Kein throttle: das haelt Fehlwerte fest.
         cv.Optional(CONF_RAW): cv.ensure_list(
             sensor.sensor_schema(accuracy_decimals=0, state_class=STATE_CLASS_MEASUREMENT).extend(
                 {cv.Required(CONF_ADDRESS): cv.hex_uint8_t}
@@ -129,7 +129,7 @@ async def to_code(config):
     for conf in config.get(CONF_RAW, []):
         cg.add(var.add_raw_sensor(conf[CONF_ADDRESS], await sensor.new_sensor(conf)))
     for key, setter in ((CONF_EXHAUST_RPM, var.set_exhaust_rpm_sensor), (CONF_SUPPLY_RPM, var.set_supply_rpm_sensor),
-                        (CONF_AIRFLOW_RAW, var.set_saved_heat_raw_sensor), (CONF_SUPPLY_TEMP, var.set_supply_temp_sensor),
+                        (CONF_AIRFLOW_RAW, var.set_airflow_raw_sensor), (CONF_SUPPLY_TEMP, var.set_supply_temp_sensor),
                         (CONF_EXHAUST_TEMP, var.set_exhaust_temp_sensor)):
         if key in config:
             cg.add(setter(await sensor.new_sensor(config[key])))

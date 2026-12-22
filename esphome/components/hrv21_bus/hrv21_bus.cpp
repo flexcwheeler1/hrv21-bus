@@ -7,14 +7,13 @@ namespace hrv21_bus {
 
 static const char *const TAG = "hrv21_bus";
 
-// Lueftungsstufe aus Adresse 0xBD und 0xB9 (11 Datenbits), siehe docs/protocol.md
 // 0xB9: Tabelle (9 Datenbits). 0xBD wird ueber val(BD) - 136 ausgewertet (siehe docs/protocol.md).
 static const uint16_t STAGE_B9[4] = {0b111110001, 0b111101101, 0b111100101, 0b111011101};
 
-// Die 25 Adressen des Polling-Zyklus (siehe docs/protocol.md)
-static const uint8_t KNOWN_ADDR[25] = {0xA0, 0xA2, 0xA4, 0xA6, 0xA7, 0xA8, 0xA9, 0xAA, 0xAB, 0xAC, 0xAD, 0xAE, 0xAF,
-                                       0xB0, 0xB1, 0xB2, 0xB4, 0xB6, 0xB7, 0xB8, 0xB9, 0xBA, 0xBB, 0xBD, 0xBE};
-// 0xBC (Hypothese Filterwarnung): bisher einmal beobachtet mit 11111110111 = 9 Datenbits 111111101 + Padding 11
+// Die 25 Adressen des vollen Polling-Zyklus plus 0xBC, die nur zeitweise vorkommt (siehe docs/protocol.md)
+static const uint8_t KNOWN_ADDR[26] = {0xA0, 0xA2, 0xA4, 0xA6, 0xA7, 0xA8, 0xA9, 0xAA, 0xAB, 0xAC, 0xAD, 0xAE, 0xAF,
+                                       0xB0, 0xB1, 0xB2, 0xB4, 0xB6, 0xB7, 0xB8, 0xB9, 0xBA, 0xBB, 0xBC, 0xBD, 0xBE};
+// 0xBC: kommt und geht in Bloecken, fast immer mit diesen Datenbits. Bedeutung offen, KEINE Filterwarnung.
 static const uint16_t BC_EXPECTED9 = 0b111111101;
 
 bool Hrv21Bus::is_known_addr_(uint8_t addr) {
@@ -69,7 +68,7 @@ void Hrv21Bus::dump_config() {
     ESP_LOGCONFIG(TAG, "  Paar 0x%02X*256+0x%02X", p.hi_addr, p.lo_addr);
     LOG_SENSOR("    ", "Sensor", p.sensor);
   }
-  LOG_BINARY_SENSOR("  ", "Filterwarnung", this->filter_warning_);
+  LOG_BINARY_SENSOR("  ", "0xBC im Zyklus (Bedeutung offen)", this->filter_warning_);
   for (auto &r : this->raw_) {
     ESP_LOGCONFIG(TAG, "  Rohwert Adresse 0x%02X", r.addr);
     LOG_SENSOR("    ", "Sensor", r.sensor);
@@ -112,7 +111,7 @@ void Hrv21Bus::loop() {
   }
   this->publish_diag_(millis());
   this->check_stale_(millis());
-  // Filterwarnung zuruecknehmen: 0xBC kam seit mehr als einem Polling-Zyklus nicht mehr
+  // Zustand 0xBC zuruecknehmen: 0xBC kam seit mehr als einem Polling-Zyklus nicht mehr
   uint32_t now = millis();
   if (this->filter_warning_ != nullptr && this->filter_state_ != 0 && this->frames_ > 0 &&
       now - this->last_frame_ms_ < 2000 && now - this->first_frame_ms_ > 6000 &&
@@ -143,11 +142,18 @@ void Hrv21Bus::publish_diag_(uint32_t now) {
     this->diag_pub_pad_ = this->padding_anomalies_;
     this->padding_anomalies_s_->publish_state(this->padding_anomalies_);
   }
-  char buf[128];
-  snprintf(buf, sizeof(buf), "ok=%u rejected=%u invalid=%u unknown_addr=%u overflow=%u pad=%u stage?=%u bc?=%u",
-           (unsigned) this->frames_ok_, (unsigned) this->frames_rejected_, (unsigned) this->frames_invalid_,
+  // Laengste Pause zwischen zwei 0xB6-Frames (Abluft-Drehzahl), laufende Pause eingeschlossen
+  uint32_t b6_gap = this->b6_max_gap_ms_;
+  if (this->b6_seen_)
+    b6_gap = std::max(b6_gap, now - this->last_b6_ms_);
+  char buf[240];  // HA erlaubt hoechstens 255 Zeichen je Zustand
+  snprintf(buf, sizeof(buf), "ok=%u rejected=%u bit8=%u no_reply=%u invalid=%u unknown_addr=%u overflow=%u pad=%u stage?=%u bc?=%u "
+           "short=%u full=%u b6gap=%us",
+           (unsigned) this->frames_ok_, (unsigned) this->frames_rejected_, (unsigned) this->bit8_errors_,
+           (unsigned) this->no_reply_, (unsigned) this->frames_invalid_,
            (unsigned) this->unknown_addr_, (unsigned) this->buffer_overflows_, (unsigned) this->padding_anomalies_,
-           (unsigned) this->unknown_stage_, (unsigned) this->bc_unexpected_);
+           (unsigned) this->unknown_stage_, (unsigned) this->bc_unexpected_, (unsigned) this->cycles_short_,
+           (unsigned) this->cycles_full_, (unsigned) (b6_gap / 1000));
   if (this->last_diag_str_ != buf) {
     this->last_diag_str_ = buf;
     ESP_LOGD(TAG, "Diagnose: %s", buf);
@@ -158,6 +164,12 @@ void Hrv21Bus::publish_diag_(uint32_t now) {
 
 void Hrv21Bus::process_(const Edge &e) {
   if (e.pin == 0) {
+    // Nach 42 Runs beginnt der naechste Frame, auch wenn die Pause nur 3 U lang war
+    if (e.level && this->frame_active_ && this->n_d0_ == D0_RUNS && (e.t - this->frame_t0_) >= FRAME_MIN_US) {
+      this->start_frame_(e.t);
+      this->d0_low_ = false;
+      return;
+    }
     if (this->frame_active_ && this->n_d0_ < MAX_D0_EDGES)
       this->d0_t_[this->n_d0_++] = e.t;
     if (!e.level) {
@@ -195,8 +207,12 @@ void Hrv21Bus::start_frame_(uint32_t t) {
 
 void Hrv21Bus::finish_frame_() {
   this->frame_active_ = false;
-  if (this->n_d1_ < 2 || this->d1_overflow_ || this->n_d0_ >= MAX_D0_EDGES) {
-    this->frames_invalid_++;  // D1 ruhig, zu viele Flanken (Stoerung) oder abgeschnitten
+  if (this->d1_overflow_ || this->n_d0_ >= MAX_D0_EDGES) {
+    this->frames_invalid_++;  // zu viele Flanken (Stoerung)
+    return;
+  }
+  if (this->n_d1_ < 2) {
+    this->no_reply_++;  // D1 ruhig: Rahmen auf D0, aber keine Daten
     return;
   }
   uint32_t bits = 0;
@@ -300,7 +316,37 @@ void Hrv21Bus::check_stale_(uint32_t now) {
   }
 }
 
+// Entprellung: true, wenn diese Adresse zweimal hintereinander denselben Wert geliefert hat
+bool Hrv21Bus::confirmed_(uint8_t addr, uint16_t data) {
+  bool same = this->last_data_[addr] == data;
+  this->last_data_[addr] = data;  // gueltige Werte haben Bit 8 = 1, der Startwert 0 passt also nie
+  return same;
+}
+
+// Ein Zyklus endet mit 0xA0. Voll = 0xB6 war dabei, kurz = 0xB6 fehlte.
+void Hrv21Bus::count_cycle_(uint8_t addr, uint32_t now) {
+  if (addr == 0xB6) {
+    if (this->b6_seen_)
+      this->b6_max_gap_ms_ = std::max(this->b6_max_gap_ms_, now - this->last_b6_ms_);
+    this->b6_seen_ = true;
+    this->b6_in_cycle_ = true;
+    this->last_b6_ms_ = now;
+  } else if (addr == 0xA0) {
+    if (this->b6_in_cycle_)
+      this->cycles_full_++;
+    else
+      this->cycles_short_++;
+    this->b6_in_cycle_ = false;
+  }
+}
+
 void Hrv21Bus::handle_frame_(uint8_t addr, uint16_t data) {  // data = 9 Datenbits
+  if (!(data & 0x100)) {  // Datenbit 8 ist sonst immer 1: Bits verrutscht (z. B. 0xA8: 247 statt 495)
+    this->bit8_errors_++;
+    if (this->log_frames_)
+      ESP_LOGW(TAG, "frame VERWORFEN (Datenbit 8 = 0) addr=0x%02X data=0x%03X", addr, data);
+    return;
+  }
   uint32_t now = millis();
   if (this->frames_ == 0)
     this->first_frame_ms_ = now;
@@ -321,9 +367,12 @@ void Hrv21Bus::handle_frame_(uint8_t addr, uint16_t data) {  // data = 9 Datenbi
     ESP_LOGI(TAG, "frame addr=0x%02X data9=%s", addr, b);
   }
 
-  // Rohwerte beliebiger Adressen: nur bei Aenderung veroeffentlichen
+  this->count_cycle_(addr, now);
+  bool confirmed = this->confirmed_(addr, data);
+
+  // Rohwerte beliebiger Adressen: nur bestaetigt und bei Aenderung veroeffentlichen
   for (auto &r : this->raw_) {
-    if (r.addr == addr && r.last != (float) data) {
+    if (confirmed && r.addr == addr && r.last != (float) data) {
       r.last = (float) data;
       r.sensor->publish_state((float) data);
     }
@@ -336,7 +385,7 @@ void Hrv21Bus::handle_frame_(uint8_t addr, uint16_t data) {  // data = 9 Datenbi
   switch (addr) {
     case 0xB7: {  // Sollwert: 10 + val/10 (val = 255 - niedrige 8 der 9 Datenbits), 10..30 Grad in 0,1-Schritten
       int v = val_(data);
-      if (v <= 200 && this->setpoint_ != nullptr) {
+      if (confirmed && v <= 200 && this->setpoint_ != nullptr) {
         float t = 10.0f + v / 10.0f;
         if (this->last_setpoint_ != t) {
           this->last_setpoint_ = t;
@@ -350,7 +399,7 @@ void Hrv21Bus::handle_frame_(uint8_t addr, uint16_t data) {  // data = 9 Datenbi
       sensor::Sensor *s = (addr == 0xA6) ? this->supply_temp_ : this->exhaust_temp_;
       float &last = (addr == 0xA6) ? this->last_supply_temp_ : this->last_exhaust_temp_;
       float t = (float) val_(data);
-      if (s != nullptr && t <= 60.0f && last != t) {  // grobe Plausibilitaet gegen Lesefehler
+      if (confirmed && s != nullptr && t <= 60.0f && last != t) {  // grobe Plausibilitaet gegen Lesefehler
         last = t;
         s->publish_state(t);
       }
@@ -377,7 +426,7 @@ void Hrv21Bus::handle_frame_(uint8_t addr, uint16_t data) {  // data = 9 Datenbi
         }
       }
       if (found) {
-        if (this->stage_ != nullptr && this->last_stage_ != (float) stage) {
+        if (confirmed && this->stage_ != nullptr && this->last_stage_ != (float) stage) {
           this->last_stage_ = stage;
           this->stage_->publish_state(stage);
         }
@@ -390,14 +439,14 @@ void Hrv21Bus::handle_frame_(uint8_t addr, uint16_t data) {  // data = 9 Datenbi
     }
     case 0xBA: {  // Bedeutung OFFEN (nicht Abluft), nur Rohwert
       float raw = (float) data;  // alle 9 Datenbits
-      if (this->exhaust_raw_ != nullptr && this->last_exhaust_ != raw) {
+      if (confirmed && this->exhaust_raw_ != nullptr && this->last_exhaust_ != raw) {
         this->last_exhaust_ = raw;
         this->exhaust_raw_->publish_state(raw);
       }
       break;
     }
-    case 0xBC:  // HYPOTHESE Filterwarnung: Adresse nur bei aktiver Warnung im Zyklus (1 Mitschnitt)
-      if (data != BC_EXPECTED9) {  // andere Datenbits als beobachtet: nicht als Warnung werten
+    case 0xBC:  // Bedeutung offen: Sensor zeigt nur, ob 0xBC im Zyklus ist (KEINE Filterwarnung)
+      if (data != BC_EXPECTED9) {  // andere Datenbits als beobachtet: nicht werten
         this->bc_unexpected_++;
         if (this->first_seen_(this->seen_bc_, &this->n_seen_bc_, data))
           ESP_LOGW(TAG, "0xBC mit unerwarteten Datenbits data9=0x%03X (erwartet 0x%03X)", data, BC_EXPECTED9);

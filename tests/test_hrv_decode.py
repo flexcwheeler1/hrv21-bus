@@ -43,9 +43,9 @@ class Layout(unittest.TestCase):
     def test_check_numbers(self):
         r = h.check_stats(ALL)
         self.assertEqual([os.path.basename(p) for p in r['skipped']], ['01_erste_aufnahme.sr'])
-        self.assertEqual((r['tot'], r['pad_ok']), (763, 759))
-        self.assertEqual((r['pl'], r['pl_ok']), (757, 757))   # D0-Regel an plausiblen Frames
-        self.assertEqual(r['raw_ok'], 759)
+        self.assertEqual((r['tot'], r['pad_ok']), (779, 775))
+        self.assertEqual((r['pl'], r['pl_ok']), (773, 773))   # D0-Regel an plausiblen Frames
+        self.assertEqual(r['raw_ok'], 775)
         self.assertEqual(r['d0_bad'], [])
 
     def test_polling_cycle(self):
@@ -159,9 +159,9 @@ class Values(unittest.TestCase):
 
     def test_saved_heat_and_stage_off_in_session_2026_12_22(self):
         v = h.decode_values(h.load_session(SESSION2)['frames'])
-        heat = [x for t, x in v['saved_heat_raw'] if 101 <= t < 123]
+        heat = [x for t, x in v['airflow_raw'] if 101 <= t < 123]
         self.assertTrue(heat and all(157 <= x <= 163 for x in heat), heat)   # Anzeige 159
-        self.assertTrue(any(x == 0 for t, x in v['saved_heat_raw'] if 393 <= t < 436))   # Aus
+        self.assertTrue(any(x == 0 for t, x in v['airflow_raw'] if 393 <= t < 436))   # Aus
         rpm = [x for t, x in v['exhaust_rpm'] if 420 <= t < 445]
         self.assertTrue(rpm and all(x == 0 for x in rpm), rpm)
         # Z2: Zuluft 10, Abluft 18
@@ -197,9 +197,9 @@ class CppConsistency(unittest.TestCase):
         self.assertIn('val_(data) - 136', self.cpp())
 
     def test_known_addresses(self):
-        m = re.search(r'KNOWN_ADDR\[25\] = \{([^}]*)\}', self.cpp(), re.S)
+        m = re.search(r'KNOWN_ADDR\[26\] = \{([^}]*)\}', self.cpp(), re.S)
         cpp = {int(x, 16) for x in re.findall(r'0x[0-9A-Fa-f]{2}', m.group(1))}
-        self.assertEqual(cpp, h.KNOWN_ADDR)
+        self.assertEqual(cpp, h.KNOWN_ADDR | {0xBC})     # 0xBC kommt nur zeitweise vor
 
     def test_bc_expected_value(self):
         m = re.search(r'BC_EXPECTED9 = 0b([01]{9})', self.cpp())

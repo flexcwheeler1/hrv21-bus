@@ -20,7 +20,7 @@ class Hrv21Bus : public Component {
   void add_raw_sensor(uint8_t addr, sensor::Sensor *s) { this->raw_.push_back({addr, s, -1.0f}); }
   void set_exhaust_rpm_sensor(sensor::Sensor *s) { this->add_pair_(0xB4, 0xB6, s, 30000); }   // hi, lo
   void set_supply_rpm_sensor(sensor::Sensor *s) { this->add_pair_(0xB0, 0xB2, s, 30000); }
-  void set_saved_heat_raw_sensor(sensor::Sensor *s) { this->add_pair_(0xA0, 0xA2, s, 0); }       // Kandidat: eingesparte Heizleistung (W), roh
+  void set_airflow_raw_sensor(sensor::Sensor *s) { this->add_pair_(0xA0, 0xA2, s, 0); }       // Kandidat: eingesparte Heizleistung (W), roh
   void set_supply_temp_sensor(sensor::Sensor *s) { this->supply_temp_ = s; }                  // 0xA6, Kandidat
   void set_exhaust_temp_sensor(sensor::Sensor *s) { this->exhaust_temp_ = s; }                // 0xAC, Kandidat
   void set_log_frames(bool v) { this->log_frames_ = v; }
@@ -49,8 +49,12 @@ class Hrv21Bus : public Component {
 
   static constexpr uint32_t BUF_SIZE = 2048;  // Zweierpotenz
   static constexpr float UNIT_US = 707.5f;    // Basiseinheit U
-  static constexpr uint32_t LOW_MIN_US = 5660;  // 8 U: Pause vor Frame-Start
-  static constexpr uint32_t FRAME_END_US = 64000;  // 90 U nach Start fertig
+  // Low-Phasen im Frame dauern hoechstens 3 U, die Pause danach mindestens 3 U. Pausen ab 4,5 U sind eindeutig,
+  // kuerzere erkennt process_() an der festen Zahl von 42 D0-Runs je Frame.
+  static constexpr uint32_t LOW_MIN_US = 3184;  // 4,5 U
+  static constexpr uint8_t D0_RUNS = 42;
+  static constexpr uint32_t FRAME_MIN_US = 56600;  // 80 U: frueher kann kein neuer Frame beginnen
+  static constexpr uint32_t FRAME_END_US = 85000;  // 120 U: laesst Reserve fuer gelegentlich gedehnte Pulse
   static constexpr uint8_t MAX_D1_EDGES = 160;
   static constexpr uint8_t NBITS = 19;  // 8 Adresse + 9 Daten + 2 Padding
   static constexpr uint8_t MAX_D0_EDGES = 48;
@@ -102,6 +106,8 @@ class Hrv21Bus : public Component {
   bool first_seen_(uint32_t *set, uint8_t *n, uint32_t key);
   void publish_diag_(uint32_t now);
   bool d0_matches_(uint8_t addr);
+  bool confirmed_(uint8_t addr, uint16_t data);
+  void count_cycle_(uint8_t addr, uint32_t now);
 
   struct RawEntry {
     uint8_t addr;
@@ -150,8 +156,17 @@ class Hrv21Bus : public Component {
   std::string last_diag_str_;
   bool d1_overflow_{false};
   uint32_t frames_ok_{0};        // gueltig dekodiert und weitergegeben
-  uint32_t frames_invalid_{0};   // D1 ruhig/abgeschnitten oder zu viele Flanken
-  uint32_t unknown_addr_{0};     // Adresse nicht unter den 25 bekannten
+  uint32_t frames_invalid_{0};   // zu viele Flanken
+  uint32_t no_reply_{0};         // D1 ruhig: Rahmen ohne Daten
+  uint32_t bit8_errors_{0};      // Datenbit 8 = 0: verrutschter Frame, verworfen
+  uint32_t cycles_short_{0};     // Polling-Zyklen ohne 0xB6
+  uint32_t cycles_full_{0};      // Polling-Zyklen mit 0xB6
+  bool b6_in_cycle_{false};
+  bool b6_seen_{false};
+  uint32_t last_b6_ms_{0};
+  uint32_t b6_max_gap_ms_{0};
+  uint16_t last_data_[256]{};    // letzter Wert je Adresse, fuer die Entprellung
+  uint32_t unknown_addr_{0};     // Adresse nicht unter den 26 bekannten
   uint32_t buffer_overflows_{0}; // Ereignisse des Flankenpuffers gingen verloren
   uint32_t unknown_stage_{0};    // 0xBD/0xB9 mit unbekanntem Datenwert
   uint32_t bc_unexpected_{0};    // 0xBC mit anderen Datenbits als beobachtet

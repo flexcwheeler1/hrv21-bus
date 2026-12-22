@@ -29,6 +29,7 @@ external_components:
       url: https://github.com/flexcwheeler1/hrv21-bus
       ref: main
       path: esphome/components
+    refresh: 1d          # beim Entwickeln "always", damit jede Installation den neuesten Stand holt
     components: [hrv21_bus]
   # Lokal statt GitHub (Dateien nach components/hrv21_bus/ kopieren):
   # - source:
@@ -54,22 +55,22 @@ hrv21_bus:
     name: "HRV Abluft-Drehzahl"
   supply_rpm:               # val(0xB0)*256 + val(0xB2)
     name: "HRV Zuluft-Drehzahl"
-  supply_temp:              # val(0xA6), Kandidat (1 Displaypunkt: 10 Grad)
+  supply_temp:              # val(0xA6), am Display "Zuluft", vermutlich angesaugte Aussenluft (Kandidat)
     name: "HRV Zuluft-Temperatur (Kandidat)"
   exhaust_temp:             # val(0xAC), Kandidat (1 Displaypunkt: 18 Grad)
     name: "HRV Abluft-Temperatur (Kandidat)"
-  saved_heat_raw:           # val(0xA0)*256 + val(0xA2): Kandidat "eingesparte Heizleistung" (Display 159 = Bus 159..161), roh
-    name: "HRV eingesparte Heizleistung (Kandidat)"
-  exhaust_raw:              # 0xBA, Bedeutung OFFEN (nicht Abluft)
+  airflow_raw:              # val(0xA0)*256 + val(0xA2): sehr wahrscheinlich eingesparte Heizleistung in W (Name historisch)
+    name: "HRV Luftmenge Vorgabe (roh)"
+  exhaust_raw:              # 0xBA, Kandidat Abluft mit Zehnteln: 4,7 + (255 - roh mod 256)/10
     name: "HRV Reg BA (roh, Bedeutung offen)"
   filter_warning:           # nur ob 0xBC im Zyklus ist, KEINE Filterwarnung
     name: "HRV Zustand 0xBC (nicht Filterwarnung)"
-  # Weitere Rohwerte (9 Bit) zum Zuordnen ueber Verlaeufe in HA (Entitaeten bei Bedarf deaktivieren)
+  # Weitere Rohwerte (9 Bit, nur bei Aenderung und nach zwei gleichen Werten) zum Zuordnen ueber Verlaeufe in HA (Entitaeten bei Bedarf deaktivieren)
   raw:
-    - { address: 0xA8, name: "HRV Reg A8 (roh)", filters: [ { throttle: 60s } ] }   # val = 17 in Sitzung, Temperatur?
-    - { address: 0xAA, name: "HRV Reg AA (roh)", filters: [ { throttle: 60s } ] }   # val = 17 in Sitzung, Temperatur?
-    - { address: 0xAB, name: "HRV Reg AB (roh)", filters: [ { throttle: 60s } ] }
-    - { address: 0xAF, name: "HRV Reg AF (roh)", filters: [ { throttle: 60s } ] }
-    - { address: 0xB8, name: "HRV Reg B8 (roh)", filters: [ { throttle: 60s } ] }
-    - { address: 0xBB, name: "HRV Reg BB (roh)", filters: [ { throttle: 60s } ] }
-    - { address: 0xBE, name: "HRV Reg BE (roh)", filters: [ { throttle: 60s } ] }
+    - { address: 0xA8, name: "HRV Reg A8 (roh)" }   # val = 17 in Sitzung, Temperatur?
+    - { address: 0xAA, name: "HRV Reg AA (roh)" }   # val = 17 in Sitzung, Temperatur?
+    - { address: 0xAB, name: "HRV Reg AB (roh)" }
+    - { address: 0xAF, name: "HRV Reg AF (roh)" }
+    - { address: 0xB8, name: "HRV Reg B8 (roh)" }
+    - { address: 0xBB, name: "HRV Reg BB (roh)" }
+    - { address: 0xBE, name: "HRV Reg BE (roh)" }

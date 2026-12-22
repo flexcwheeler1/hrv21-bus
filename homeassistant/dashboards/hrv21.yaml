@@ -1,0 +1,312 @@
+# SPDX-License-Identifier: MIT
+# HRV21 Lueftung - Dashboard (YAML), nur Kernkarten von Home Assistant (keine HACS-Karten).
+# Die Werte stammen aus den Alias-Sensoren sensor.hrv21_... (packages/hrv21.yaml, packages/hrv21_whrg.yaml).
+# Nur der Block "Experimentell" nennt Entitaeten der ESPHome-Komponente direkt (IDs bei Bedarf anpassen).
+# Grafik: www/hrv21/waermetauscher.svg nach <config>/www/hrv21/ kopieren (erreichbar als /local/hrv21/...);
+# bei jeder Aenderung am SVG die Zahl hinter ?v= im Kartenbild erhoehen (Browser-Cache).
+title: Lüftung
+views:
+  - title: Lüftung
+    path: lueftung
+    icon: mdi:fan
+    cards:
+      - type: picture-elements
+        image: /local/hrv21/waermetauscher.svg?v=3
+        elements:
+          - type: state-label
+            entity: sensor.hrv21_anzeige_ubersicht
+            attribute: aussen
+            style:
+              left: 12.5%
+              top: 30.45%
+              width: 18%
+              display: block
+              text-align: center
+              font-size: 13px
+              font-weight: '600'
+              line-height: '1.1'
+              white-space: nowrap
+              overflow: visible
+            tap_action:
+              action: more-info
+              entity: sensor.hrv21_aussenluft_vermutlich
+          - type: state-label
+            entity: sensor.hrv21_anzeige_ubersicht
+            attribute: abluft
+            style:
+              left: 90.62%
+              top: 30.45%
+              width: 18%
+              display: block
+              text-align: center
+              font-size: 13px
+              font-weight: '600'
+              line-height: '1.1'
+              white-space: nowrap
+              overflow: visible
+            tap_action:
+              action: more-info
+              entity: sensor.hrv21_abluft_genau_vorlaufig
+          - type: state-label
+            entity: sensor.hrv21_anzeige_ubersicht
+            attribute: zuluft
+            style:
+              left: 90.62%
+              top: 65.91%
+              width: 18%
+              display: block
+              text-align: center
+              font-size: 13px
+              font-weight: '600'
+              line-height: '1.1'
+              white-space: nowrap
+              overflow: visible
+            tap_action:
+              action: more-info
+              entity: sensor.hrv21_zuluft_kandidat
+          - type: state-label
+            entity: sensor.hrv21_anzeige_ubersicht
+            attribute: rpm_zuluft
+            style:
+              left: 70.62%
+              top: 69.82%
+              width: 16%
+              display: block
+              text-align: center
+              font-size: 13px
+              font-weight: '600'
+              line-height: '1.1'
+              white-space: nowrap
+              overflow: visible
+            tap_action:
+              action: more-info
+              entity: sensor.hrv21_zuluft_drehzahl
+          - type: state-label
+            entity: sensor.hrv21_anzeige_ubersicht
+            attribute: rpm_abluft
+            style:
+              left: 29.38%
+              top: 69.82%
+              width: 16%
+              display: block
+              text-align: center
+              font-size: 13px
+              font-weight: '600'
+              line-height: '1.1'
+              white-space: nowrap
+              overflow: visible
+            tap_action:
+              action: more-info
+              entity: sensor.hrv21_abluft_drehzahl
+          - type: state-label
+            entity: sensor.hrv21_anzeige_ubersicht
+            attribute: wirkungsgrad
+            style:
+              left: 50.0%
+              top: 37.27%
+              width: 20%
+              display: block
+              text-align: center
+              font-size: 15px
+              font-weight: '700'
+              line-height: '1.1'
+              white-space: nowrap
+              overflow: visible
+              color: '#ffffff'
+            tap_action:
+              action: more-info
+              entity: sensor.hrv21_warmeruckgewinnungsgrad_vorlaufig
+          - type: state-label
+            entity: sensor.hrv21_anzeige_ubersicht
+            attribute: leistung
+            style:
+              left: 50.0%
+              top: 51.64%
+              width: 20%
+              display: block
+              text-align: center
+              font-size: 15px
+              font-weight: '600'
+              line-height: '1.1'
+              white-space: nowrap
+              overflow: visible
+              color: '#ffffff'
+            tap_action:
+              action: more-info
+              entity: sensor.hrv21_ruckgewonnene_leistung_vorlaufig
+          - type: state-label
+            entity: sensor.hrv21_anzeige_ubersicht
+            attribute: stufe
+            style:
+              left: 30.0%
+              top: 88.91%
+              width: 18%
+              display: block
+              text-align: center
+              font-size: 13px
+              font-weight: '600'
+              line-height: '1.1'
+              white-space: nowrap
+              overflow: visible
+            tap_action:
+              action: more-info
+              entity: sensor.hrv21_luftungsstufe
+          - type: state-label
+            entity: sensor.hrv21_anzeige_ubersicht
+            attribute: luftmenge
+            style:
+              left: 70.0%
+              top: 88.91%
+              width: 18%
+              display: block
+              text-align: center
+              font-size: 13px
+              font-weight: '600'
+              line-height: '1.1'
+              white-space: nowrap
+              overflow: visible
+            tap_action:
+              action: more-info
+              entity: sensor.hrv21_luftmenge
+          - type: state-label
+            entity: sensor.hrv21_anzeige_ubersicht
+            attribute: hinweis
+            style:
+              left: 50.0%
+              top: 95.27%
+              width: 96%
+              display: block
+              text-align: center
+              font-size: 11px
+              color: var(--secondary-text-color)
+              white-space: nowrap
+              overflow: visible
+            tap_action:
+              action: none
+      - type: grid
+        columns: 3
+        square: false
+        cards:
+          - type: tile
+            entity: sensor.hrv21_luftungsstufe
+            name: Stufe
+          - type: tile
+            entity: sensor.hrv21_zuluft_soll
+            name: Zuluft-Soll
+          - type: tile
+            entity: sensor.hrv21_luftmenge
+            name: Luftmenge
+      - type: history-graph
+        title: Lüftungsstufe, 24 Stunden
+        hours_to_show: 24
+        entities:
+          - entity: sensor.hrv21_luftungsstufe
+      - type: markdown
+        title: Wärmerückgewinnung (vorläufig)
+        content: Zuordnung der Register noch nicht am Display (Seite Z2) bestätigt. Herstellermaximum 88 %, Anzeige darüber als ≥ 88 %. Gültig nur bei Abluft − Außenluft ≥ 5 K (24-h-Mittel).
+      - type: gauge
+        entity: sensor.hrv21_warmeruckgewinnungsgrad_vorlaufig
+        name: Wirkungsgrad (24-h-Mittel, vorläufig)
+        min: 0
+        max: 100
+        needle: true
+        severity:
+          red: 0
+          yellow: 60
+          green: 75
+      - type: grid
+        columns: 2
+        square: false
+        cards:
+          - type: tile
+            entity: sensor.hrv21_ruckgewonnene_leistung_vorlaufig
+            name: Leistung (vorläufig)
+          - type: tile
+            entity: sensor.hrv21_ruckgewonnene_energie_heute_vorlaufig
+            name: Energie heute (vorläufig)
+      - type: history-graph
+        title: Außenluft, Abluft, Zuluft, 24 Stunden (vorläufig)
+        hours_to_show: 24
+        entities:
+          - entity: sensor.hrv21_aussenluft_vermutlich
+            name: Außenluft (vermutlich)
+          - entity: sensor.hrv21_abluft_genau_vorlaufig
+            name: Abluft (genau, vorläufig)
+          - entity: sensor.hrv21_zuluft_kandidat
+            name: Zuluft (Kandidat)
+      - type: conditional
+        conditions:
+          - condition: state
+            entity: binary_sensor.hrv21_filter_referenz_gespeichert
+            state: 'on'
+        card:
+          type: gauge
+          entity: sensor.hrv21_filter_verbraucht
+          name: Filter verbraucht (Zähler)
+          min: 0
+          max: 100
+          needle: true
+          severity:
+            green: 0
+            yellow: 80
+            red: 100
+      - type: conditional
+        conditions:
+          - condition: state
+            entity: binary_sensor.hrv21_filter_referenz_gespeichert
+            state: 'off'
+        card:
+          type: gauge
+          entity: sensor.hrv21_filter_verbraucht
+          name: Filter prüfen (keine Drehzahl-Referenz gespeichert)
+          min: 0
+          max: 100
+          segments:
+            - from: 0
+              color: '#9e9e9e'
+      - type: entities
+        title: Filter (Betriebsstunden)
+        entities:
+          - entity: sensor.hrv21_filter_verbraucht
+            name: Filter verbraucht
+          - binary_sensor.hrv21_filter_wechseln_zahler
+          - entity: input_number.hrv21_filter_betriebsstunden
+            name: Betriebsstunden seit Wechsel
+          - entity: input_number.hrv21_filterintervall_h
+            name: Wechselintervall (0 = Platzhalter 3000 h, bitte prüfen)
+          - entity: input_button.hrv21_filter_zuruecksetzen
+            name: Filter getauscht
+      - type: entities
+        title: Filter (Drehzahl gegenüber Sollwert, Stufe 1)
+        entities:
+          - binary_sensor.hrv21_filter_referenz_gespeichert
+          - sensor.hrv21_zuluft_drehzahl
+          - sensor.hrv21_abluft_drehzahl
+          - sensor.hrv21_zuluft_drehzahl_abweichung
+          - sensor.hrv21_abluft_drehzahl_abweichung
+          - binary_sensor.hrv21_filter_verschmutzt_drehzahl
+          - input_number.hrv21_zuluft_soll_drehzahl_stufe_1
+          - input_number.hrv21_abluft_soll_drehzahl_stufe_1
+          - input_number.hrv21_drehzahl_warnschwelle
+          - entity: input_button.hrv21_drehzahl_referenz
+            name: Referenz übernehmen (nach Filterwechsel, Stufe 1)
+      - type: entities
+        title: Luftmenge je Stufe (m³/h, 0 = Standard; am Gerät unter P12 prüfen)
+        entities:
+          - input_number.hrv21_luftmenge_stufe_1
+          - input_number.hrv21_luftmenge_stufe_2
+          - input_number.hrv21_luftmenge_stufe_3
+          - input_number.hrv21_luftmenge_stufe_4
+      - type: entities
+        title: Experimentell (Rohwerte, Entitäten der ESPHome-Komponente)
+        entities:
+          - binary_sensor.hrv21_hrv_bus_aktiv
+          - sensor.hrv21_hrv_bus_diagnose
+          - entity: sensor.hrv21_hrv_luftmenge_vorgabe_roh
+            name: Eingesparte Heizleistung (Gerät)
+          - sensor.hrv21_hrv_reg_ba_roh_bedeutung_offen
+          - binary_sensor.hrv21_hrv_zustand_0xbc_nicht_filterwarnung
+          - sensor.hrv21_hrv_reg_a8_roh
+          - sensor.hrv21_hrv_reg_aa_roh
+          - sensor.hrv21_hrv_reg_b8_roh
+          - sensor.hrv21_hrv_reg_be_roh

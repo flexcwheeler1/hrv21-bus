@@ -27,16 +27,28 @@ Reverse Engineering des Bedienteil-(Fernbedienungs-)Busses der Lüftungsgeräte 
 |---|---|
 | Physik und Pegel | gemessen |
 | Zeitraster (U = 0,7075 ms) und Frame-Aufbau | **gesichert** |
-| 8 Bit Adresse + 9 Bit Daten + 2 Padding-Bits (`11`), 25 Adressen im Polling-Zyklus | **gesichert** (759/763 Frames mit Padding `11`) |
-| D0 trägt genau 1 variables Bit (Adress-LSB, Pulsbreiten an Run 20/36) | **gesichert** (757/757 plausible Frames), Deutung offen |
+| 8 Bit Adresse + 9 Bit Daten + 2 Padding-Bits (`11`), 25 Adressen im Polling-Zyklus | **gesichert** (775/779 Frames mit Padding `11`) |
+| D0 trägt genau 1 variables Bit (Adress-LSB, Pulsbreiten an Run 20/36) | **gesichert** (773/773 plausible Frames), Deutung offen |
 | Lüftungsstufe 1–4 (Adressen 0xBD, 0xB9) | **gesichert**, 3 Läufe |
 | Sollwert (0xB7: 305 − 5·T) | **gesichert**, 7 Punkte |
-| Drehzahlen (0xB4/B6, 0xB0/B2), Temperatur-Kandidaten (0xA6, 0xAC), eingesparte Heizleistung (0xA0/A2, Kandidat) | je **1 Displaypunkt**, plausibel |
-| Bypass, Filterwarnung, Außentemperatur, 0xBA, 0xBC | offen |
+| Drehzahlen (0xB4/B6, 0xB0/B2), Temperatur-Kandidaten (0xA6, 0xAC) | je **1 Displaypunkt**, plausibel |
+| Bypass, Filterwarnung, 0xBC | offen |
+| Eingesparte Heizleistung (0xA0/A2), Abluft mit Zehnteln (0xBA) | Kandidaten, gut gestützt |
 | Prüfsumme | keine gefunden (nicht ausgeschlossen) |
 | Senden (Stufe setzen) | nicht untersucht |
 
 Details: [docs/protocol.md](docs/protocol.md) · Werkzeuge und Tests: [docs/tools.md](docs/tools.md) · Messplanung: [docs/experiments.md](docs/experiments.md).
+
+## Vorschau
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/dashboard_dunkel.png">
+  <img src="docs/img/dashboard_hell.png" alt="Dashboard Lüftung in Home Assistant mit Übersichtsgrafik, Verläufen, Wirkungsgrad und Filterkarten">
+</picture>
+
+*Gerendert in Home Assistant 2026.12.3 mit simulierten Beispielwerten, keine Messdaten.*
+
+Package, Dashboard und Einbau: [homeassistant/](homeassistant/). Verdrahtung mit Schaltplan: [docs/connecting.md](docs/connecting.md).
 
 ## Schnellstart
 
@@ -52,7 +64,8 @@ Nur Python 3, keine Zusatzpakete. Die `.sr`-Dateien lassen sich auch mit [PulseV
 
 - Du hast eine HRV21 (oder ein baugleiches Gerät)? Ein Mitschnitt mit einem 8‑€‑Logic‑Analyzer hilft: siehe [CONTRIBUTING.md](CONTRIBUTING.md).
 - Anschluss am Gerät und ESP-Verdrahtung: [docs/connecting.md](docs/connecting.md).
-- ESPHome-Entwurf: [esphome/](esphome/) (ungetestet, siehe dortige README).
+- Home Assistant: [homeassistant/](homeassistant/) (Package, Dashboard und Übersichtsgrafik, vorläufig).
+- ESPHome-Komponente: [esphome/](esphome/) (experimentell, läuft an einer HRV21).
 
 ## Lizenz
 
