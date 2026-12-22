@@ -188,9 +188,9 @@ class CppConsistency(unittest.TestCase):
         self.assertIn('val_(data) - 136', self.cpp())
 
     def test_known_addresses(self):
-        m = re.search(r'KNOWN_ADDR\[25\] = \{([^}]*)\}', self.cpp(), re.S)
+        m = re.search(r'KNOWN_ADDR\[26\] = \{([^}]*)\}', self.cpp(), re.S)
         cpp = {int(x, 16) for x in re.findall(r'0x[0-9A-Fa-f]{2}', m.group(1))}
-        self.assertEqual(cpp, h.KNOWN_ADDR)
+        self.assertEqual(cpp, h.KNOWN_ADDR | {0xBC})     # 0xBC kommt nur zeitweise vor
 
     def test_bc_expected_value(self):
         m = re.search(r'BC_EXPECTED9 = 0b([01]{9})', self.cpp())

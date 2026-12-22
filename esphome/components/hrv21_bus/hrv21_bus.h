@@ -102,6 +102,8 @@ class Hrv21Bus : public Component {
   bool first_seen_(uint32_t *set, uint8_t *n, uint32_t key);
   void publish_diag_(uint32_t now);
   bool d0_matches_(uint8_t addr);
+  bool confirmed_(uint8_t addr, uint16_t data);
+  void count_cycle_(uint8_t addr, uint32_t now);
 
   struct RawEntry {
     uint8_t addr;
@@ -150,8 +152,17 @@ class Hrv21Bus : public Component {
   std::string last_diag_str_;
   bool d1_overflow_{false};
   uint32_t frames_ok_{0};        // gueltig dekodiert und weitergegeben
-  uint32_t frames_invalid_{0};   // D1 ruhig/abgeschnitten oder zu viele Flanken
-  uint32_t unknown_addr_{0};     // Adresse nicht unter den 25 bekannten
+  uint32_t frames_invalid_{0};   // zu viele Flanken
+  uint32_t no_reply_{0};         // D1 ruhig: Rahmen ohne Daten
+  uint32_t bit8_errors_{0};      // Datenbit 8 = 0: verrutschter Frame, verworfen
+  uint32_t cycles_short_{0};     // Polling-Zyklen ohne 0xB6
+  uint32_t cycles_full_{0};      // Polling-Zyklen mit 0xB6
+  bool b6_in_cycle_{false};
+  bool b6_seen_{false};
+  uint32_t last_b6_ms_{0};
+  uint32_t b6_max_gap_ms_{0};
+  uint16_t last_data_[256]{};    // letzter Wert je Adresse, fuer die Entprellung
+  uint32_t unknown_addr_{0};     // Adresse nicht unter den 26 bekannten
   uint32_t buffer_overflows_{0}; // Ereignisse des Flankenpuffers gingen verloren
   uint32_t unknown_stage_{0};    // 0xBD/0xB9 mit unbekanntem Datenwert
   uint32_t bc_unexpected_{0};    // 0xBC mit anderen Datenbits als beobachtet

@@ -67,7 +67,7 @@ CONFIG_SCHEMA = cv.Schema(
             entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
         ),
         # Rohwerte (9 Bit) beliebiger Adressen als Sensoren, zum Zuordnen ueber Verlaeufe in HA.
-        # Tipp: mit "filters: - throttle: 10s" die Datenmenge begrenzen.
+        # Veroeffentlicht wird nur bei Aenderung und nach zwei gleichen Werten. Kein throttle: das haelt Fehlwerte fest.
         cv.Optional(CONF_RAW): cv.ensure_list(
             sensor.sensor_schema(accuracy_decimals=0, state_class=STATE_CLASS_MEASUREMENT).extend(
                 {cv.Required(CONF_ADDRESS): cv.hex_uint8_t}
