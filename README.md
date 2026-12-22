@@ -39,6 +39,17 @@ Reverse Engineering des Bedienteil-(Fernbedienungs-)Busses der Lüftungsgeräte 
 
 Details: [docs/protocol.md](docs/protocol.md) · Werkzeuge und Tests: [docs/tools.md](docs/tools.md) · Messplanung: [docs/experiments.md](docs/experiments.md).
 
+## Vorschau
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/dashboard_dunkel.png">
+  <img src="docs/img/dashboard_hell.png" alt="Dashboard Lüftung in Home Assistant mit Übersichtsgrafik, Verläufen, Wirkungsgrad und Filterkarten">
+</picture>
+
+*Gerendert in Home Assistant 2026.12.3 mit simulierten Beispielwerten, keine Messdaten.*
+
+Package, Dashboard und Einbau: [homeassistant/](homeassistant/). Verdrahtung mit Schaltplan: [docs/connecting.md](docs/connecting.md).
+
 ## Schnellstart
 
 ```

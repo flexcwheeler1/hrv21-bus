@@ -5,6 +5,19 @@ Lizenz: MIT (wie das übrige Repo, gilt auch für das SVG).
 Dieser Ordner ergänzt die ESPHome-Komponente `hrv21_bus` ([../esphome/README.md](../esphome/README.md)) um ein Home-Assistant-Package und ein Lüftungs-Dashboard.
 **Status: vorläufig.** Gesichert sind nur Lüftungsstufe und Zuluft-Sollwert (siehe [../docs/protocol.md](../docs/protocol.md)). Die Temperaturregister sind Kandidaten.
 
+## So sieht es aus
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../docs/img/dashboard_dunkel.png">
+  <img src="../docs/img/dashboard_hell.png" alt="Dashboard Lüftung in Home Assistant mit Übersichtsgrafik, Verläufen, Wirkungsgrad und Filterkarten">
+</picture>
+
+*Gerendert in Home Assistant 2026.12.3 mit simulierten Beispielwerten, keine Messdaten.*
+
+Auf dem Handy:
+
+<img src="../docs/img/dashboard_handy.png" width="300" alt="Dashboard auf dem Handy, oben die Übersichtsgrafik">
+
 ## Inhalt
 
 | Datei | Zweck |
@@ -59,7 +72,7 @@ Mit [../esphome/hrv21.yaml](../esphome/hrv21.yaml) (Gerätename `hrv21`) entsteh
 4. **Filterintervall:** Regler 0 = Platzhalter 3000 h. **Herstellerwert prüfen** und eintragen.
 5. **Drehzahl-Filterwächter:** Das Gerät erkennt Verschmutzung an der Drehzahl (Menü P14). Die Taste "Filter getauscht" löscht die Referenz. Danach bei **Stufe 1** die Taste "Drehzahl-Referenz übernehmen" drücken. Ohne gespeicherte Referenz zeigt das Dashboard den Filter grau mit "Filter prüfen". Die Sensoren "Drehzahl Abweichung" und "Filter verschmutzt (Drehzahl)" warnen ab Warnschwelle (Regler 0 = Standard **+15 %**, Startwert, noch nicht geprüft).
 6. **Entity-IDs der Alias-, Statistik- und Energiesensoren** entstehen aus den Namen (Umlaute werden ae/oe/ue-los zu a/o/u, ß zu ss). Wer Namen ändert, muss die IDs in `hrv21_whrg.yaml` und im Dashboard nachziehen.
-7. **Grafik:** Pfad `/local/hrv21/waermetauscher.svg?v=2` im Dashboard. Alle Werte der Grafik kommen aus **einem** Sensor, `sensor.hrv21_anzeige_ubersicht` (Attribute ohne Nachkommastellen, „–“ statt „Nicht verfügbar“); beim Antippen öffnet sich der jeweilige Rohsensor. Nach jeder Änderung am SVG `v=` erhöhen. Die Schrift der Werte ist `clamp(12px, 1.7vw, 20px)`, die Positionen stehen als Prozentwerte je Element.
+7. **Grafik:** Pfad `/local/hrv21/waermetauscher.svg?v=3` im Dashboard. Alle Werte der Grafik kommen aus **einem** Sensor, `sensor.hrv21_anzeige_ubersicht` (Attribute ohne Nachkommastellen, „–“ statt „Nicht verfügbar“); beim Antippen öffnet sich der jeweilige Rohsensor. Nach jeder Änderung am SVG `v=` erhöhen. Die Schrift der Werte ist fest (11 bis 15 px), passend für Karten ab ca. 300 px Breite. Größen in `vw` richten sich nach dem Fenster statt nach der Karte und schneiden in mehrspaltigen Ansichten Werte ab. Die Positionen stehen als Prozentwerte je Element.
 8. **Dashboard-Einbindung:** Dateiname, Titel und Icon im `lovelace:`-Eintrag.
 
 ## Wärmerückgewinnung: Vorsicht
@@ -73,5 +86,5 @@ Mit [../esphome/hrv21.yaml](../esphome/hrv21.yaml) (Gerätename `hrv21`) entsteh
 ## Hinweise
 
 - Das Filter-Zählen per `history_stats` taugt hier nicht, weil der Recorder nur wenige Tage behält. Deshalb zählt eine Automation alle 5 Minuten Betriebsstunden hoch. Ausfallzeiten von Home Assistant werden nicht mitgezählt.
-- **Geprüft:** Beide Packages starten in Home Assistant 2026.12.3 mit simulierten ESP-Sensoren. Alle Entity-IDs der Packages im Dashboard existieren, die direkt genannten ESP-Sensoren sind nur mit den Namen in `esphome/hrv21.yaml` abgeglichen. Leistung, Temperaturanhebung und Wirkungsgrad liefern die erwarteten Werte (117 W, 70 m³/h, 5,3 K → 92,8 %); nach einem Stufenwechsel setzt der Wirkungsgrad kurz aus (im Test rund 90 s) und kommt dann wieder. Die Grafik ist in Handybreite hell und dunkel gerendert. Die Logik läuft mit eigenen IDs in einer echten Installation.
-- **Nicht geprüft:** das ganze Dashboard mit Kernkarten im Browser. Andere Home-Assistant-Versionen sind ungeprüft.
+- **Geprüft:** Beide Packages starten in Home Assistant 2026.12.3 mit simulierten ESP-Sensoren. Alle Entity-IDs der Packages im Dashboard existieren, die direkt genannten ESP-Sensoren sind nur mit den Namen in `esphome/hrv21.yaml` abgeglichen. Leistung, Temperaturanhebung und Wirkungsgrad liefern die erwarteten Werte (117 W, 70 m³/h, 5,3 K → 92,8 %); nach einem Stufenwechsel setzt der Wirkungsgrad kurz aus (im Test rund 90 s) und kommt dann wieder. Das ganze Dashboard ist im Browser gerendert (PC hell und dunkel, Handy hell). Die Logik läuft mit eigenen IDs in einer echten Installation.
+- **Nicht geprüft:** andere Home-Assistant-Versionen.
