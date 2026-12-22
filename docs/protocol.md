@@ -128,11 +128,11 @@ Nachgerechnet an `captures/` und der Sitzung `session_20261221_2150.jsonl` (Prü
 | Zuluft-Sollwert | `0xB7` | `10 + val/10` °C | 7 Punkte, Sitzung (19 → 20 → 19) | gesichert |
 | Abluft-Drehzahl | `0xB4` (hi), `0xB6` (lo) | `val(B4)·256 + val(B6)` | Display 1945, Bus 1935–1955 (B6 fehlt im kurzen Zyklus, davor gehalten); Stufen 1–4: ca. 1830 / 2050 / 2430 / 2770 | **1 Punkt**, plausibel |
 | Zuluft-Drehzahl | `0xB0` (hi), `0xB2` (lo) | `val(B0)·256 + val(B2)` | Display 1580, Bus 1577–1592; Stufen 1–4: ca. 1570 / 1670 / 1995 / 2340 | **1 Punkt**, plausibel |
-| Außenlufttemperatur (vermutlich) | `0xA6` | `val` in °C | Bus 10 in der Sitzung, am Display Z2 als „Zuluft 10“ notiert; 12–13 am 20.12., 8 am 22.12. | **Zuordnung widersprüchlich**, mittlere bis hohe Konfidenz für Außenluft, siehe unten |
+| Außenlufttemperatur („Frischluft“) | `0xA6` | `val` in °C | Display Z2 am 22.12.: Frischluft 10, Bus 10 | hohe Konfidenz |
 | Ablufttemperatur (Kandidat) | `0xAC` | `val` in °C | Display Z2: 18, Bus 18 (21.12.). Standardanzeige 18,3 am 20.12., Bus 18; laut Anleitung S. 27 zeigt sie dort die Ablufttemperatur | 2 Ablesungen, aber beide bei 18 |
 | Eingesparte Heizleistung (vom Gerät geschätzt) | `0xA0` (hi), `0xA2` (lo) | `val(A0)·256 + val(A2)` in W | proportional zu Luftmenge **und** Temperaturhub, siehe unten; früher als „Luftmengen-Vorgabe“ geführt | gesichert: Display 159, Bus 159 (22.12.) |
-| Zulufttemperatur (Kandidat) | `0xA8` oder `0xAA` | `val` in °C | 18 am 20.12., 17 am 21.12., 16 am 22.12., ohne Ablesung am Display | niedrige bis mittlere Konfidenz; auch zweiter Wert der Abluftseite möglich |
-| Ablufttemperatur mit Zehnteln (Kandidat) | `0xBA` | `4,7 + val/10` °C | an 18,3 °C (Display, 20.12.) angepasst; passt danach an vier Zeitpunkten zu `0xAC`, siehe unten | mittlere Konfidenz, **1 Displaypunkt** |
+| Zulufttemperatur (Kandidat) | `0xA8` und `0xAA` | `val` in °C | eher gemessen als berechnet, siehe unten; Display Z2 zeigt für Zuluft `--` | mittlere Konfidenz |
+| Ablufttemperatur mit Zehnteln | `0xBA` | `4,7 + val/10` °C | ändert sich zeitgleich mit der Heizleistung, passt zu `0xAC` | Größe: hohe Konfidenz; Versatz 4,7: mittlere Konfidenz, **1 Displaypunkt** |
 | Meldung „Abluftfilter wechseln“ (Kandidat) | `0xBC` | im Zyklus vorhanden | siehe Sitzung vom 2026-12-22 | hohe Konfidenz, Filterwechsel als Gegenprobe fehlt |
 
 **Plausibilität am 2026-12-22, ca. 09:25 (ohne Ablesung am Display):** `0xAC` = 16 bei Raumtemperaturen von 16,5–18 °C nach der Nachtabsenkung (Vorabend: 18). `0xA6` = 8 bei ca. 5–6 °C außen. Das stützt beide Zuordnungen, ersetzt aber keinen zweiten Displaypunkt.
@@ -170,6 +170,8 @@ Zuvor als Hypothese geführt und damit **überholt**: `0xB2` = Abluft-Drehzahl (
 
 ## Lesefehler mit Datenbit 8 = 1
 
+Nicht jeder einzelne abweichende Frame ist ein Lesefehler: `0xA2` pendelt um 2 W (z. B. 178/180) und `0xBA` um 0,1 K, wenn der Wert an einer Rundungsgrenze liegt.
+
 Einzelne Lesefehler bestehen die Bit-8-Prüfung. In der Sitzung vom 2026-12-21: `0xA0` = 161 (t = 88,3 s), `0xBB` = 9 (282,0 s), `0xAA` = 16 (633,9 s, auch ein echter kurzer Wechsel möglich), `0xB9` = 15 (688,4 s). Die Komponente fängt solche Einzelfälle ab: einfache Werte erst nach zwei gleichen Frames, 16-Bit-Paare über den Median aus drei Zyklen. Wer Mitschnitte selbst auswertet, muss das ebenfalls tun. Umgekehrt kann ein echter Zustand nur einen Zyklus dauern, deshalb vor dem Verwerfen die übrigen Register desselben Zyklus ansehen.
 
 ## Angaben aus der Anleitung
@@ -194,8 +196,21 @@ Quelle: Installations- und Wartungsanleitung Logavent HRV21 V2/31/41, 6 720 649 
 - **Sollwert im Automatikbetrieb:** `0xB7` = 18,0 °C statt 19,0. Vermutlich gilt dort die Temperatur des Zeitprogramms (mittlere Konfidenz).
 - **`0xBB` = Fachmannebene (hohe Konfidenz):** 159 im Normalbetrieb, 31 (Bit 7 = 0) ab der PIN-Eingabe, zurück auf 159 beim Verlassen (t = 179 und 252 s). Am 21.12. wechselte der Wert ebenso kurz vor den Fachmann-Seiten (t = 531 s).
 - **Z2:** notiert `10 18 --`, in der Reihenfolge Frischluft, Abluft, Zuluft. Damit ist `0xA6` = Frischluft (Außenluft) durch das Display gestützt (hohe Konfidenz). Für Zuluft zeigte das Display `--`, also **keinen Wert** (vom Nutzer bestätigt). Was `0xA8`/`0xAA` (17) messen, ist damit wieder offen.
-- **`0xBC` = Meldung „Abluftfilter wechseln“ (hohe Konfidenz, endgültiger Beleg durch Filterwechsel steht aus).** Mit `0xBC` stand die Meldung im Display (Ruhe, 36–75 s), am Ende ohne `0xBC` war sie weg. `0xBC` verschwand beim Wechsel auf Automatik, am 21.12. beim kurzen Ausschalten (t = 186 s: `0xBD` = 0, Heizleistung 0, Drehzahlen fallen) und kam dort bei t = 404 s wieder, **rund 120 s nach der letzten Stufenänderung** (zurück auf Stufe 1 bei t = 284 s). Am 22.12. war sie laut HA-Verlauf um 20:57 Uhr wieder da, 1 bis 2 Minuten nach dem Einschalten um 20:55:46. Beides passt zu einer Meldung, die nach etwa 2 Minuten gleichmäßigem Betrieb neu bewertet wird. Auch der Nutzer kennt die Displaymeldung so: Sie kommt nach ein paar Minuten zurück. `0xBE` wechselt mit (175 mit, 191 ohne; Bit 4). Dagegen spricht nur eine Erinnerung vom 21.12., nach der die Meldung auch ohne `0xBC` an war. Test: Verlauf von `0xBC` mit der Anzeige vergleichen, vor und nach dem Filterwechsel.
+- **`0xBC` = Meldung „Abluftfilter wechseln“ (hohe Konfidenz, endgültiger Beleg durch Filterwechsel steht aus).** Mit `0xBC` stand die Meldung im Display (Ruhe, 36–75 s), am Ende ohne `0xBC` war sie weg. `0xBC` verschwand beim Wechsel auf Automatik, am 21.12. beim kurzen Ausschalten (t = 186 s: `0xBD` = 0, Heizleistung 0, Drehzahlen fallen) und kam dort bei t = 404 s wieder, **rund 120 s nach der letzten Stufenänderung** (zurück auf Stufe 1 bei t = 284 s). Am 22.12. war sie laut HA-Verlauf um 20:57 Uhr wieder da, 1 bis 2 Minuten nach dem Einschalten um 20:55:46. Beides passt zu einer Meldung, die nach etwa 2 Minuten gleichmäßigem Betrieb neu bewertet wird. Auch der Nutzer kennt die Displaymeldung so: Sie kommt nach ein paar Minuten zurück. `0xBE` wechselt mit (175 mit, 191 ohne; Bit 4). Reine Menübedienung löscht sie nicht: Am 22.12. blieb `0xBC` bei Menütaste, PIN-Eingabe und Fachmannebene durchgehend da. Dagegen spricht nur eine Erinnerung vom 21.12., nach der die Meldung auch ohne `0xBC` an war. Test: Verlauf von `0xBC` mit der Anzeige vergleichen, vor und nach dem Filterwechsel.
 - **Verworfene Frames:** 31 von rund 5690 (0,5 %), alle zu Recht. Auch die fünf mit Padding `11` hatten falsche Werte: `0xB8` 120 statt 123, `0xAC` 1 statt 18, `0xB0` 0 zwischen 2 und 3, zweimal die nicht existierende Adresse `0xBF`.
+
+### `0xA8`/`0xAA`: Zulufttemperatur, eher gemessen als berechnet
+
+Geprüfte These: `0xAA` sei nur das Modell des Geräts, `Zuluft = Abluft − (1/η − 1) · W / (0,34 · m³/h)` mit η = 0,87. In den Mitschnitten passt das (17,5–18,0 °C am 20.12. bei Bus 18, 16,8–17,2 °C an den Folgeabenden bei Bus 17), im HA-Verlauf vom 22.12. (13,5 h, Stufe 1, 45 Sprünge) **nicht genau**:
+
+- Gerundetes Modell und `0xAA` stimmen nur in 73 % der Zeit überein.
+- An den zehn Sprunggruppen liegt `0xAA` beim Steigen im Mittel 0,1 K über dem Modell, beim Fallen 0,4 K. Es läuft also **nach**, wie ein träger Fühler. Ein reiner Rechenwert hätte dafür keinen Grund.
+
+**Deutung (mittlere Konfidenz):** gemessene Zulufttemperatur in ganzen Grad. Laut Anleitung S. 11 gibt es ab Werk einen Zuluftfühler. Dagegen spricht, dass Z2 für die Zuluft `--` zeigte. Eine feste Verschiebung von +0,3 K macht das Modell zu 93 % passend, ist aber an denselben Daten angepasst.
+
+Ein genauer Punkt vom 22.12., 17:20 Uhr: `0xAA` kippt 17/18, `0xA6` kippt 10/11, Abluft 18,2 °C. Daraus folgt (17,5 − 10,5) / (18,2 − 10,5) = **91 %** für die Zuluftseite, das Gerät selbst rechnet dort mit 85–88 %. Das gilt nur, wenn `0xAA` gemessen ist, und enthält die Abwärme des Gebläses. Fühlerfehler sind nicht berücksichtigt.
+
+Test: Anlage 20 Minuten ausschalten. Ein echter Fühler driftet dann unabhängig von `0xA6` und `0xBA`.
 
 ### `0xA9`/`0xAB` und `0xAD`/`0xAF`: vermutlich Bezugsdrehzahlen des Filterabgleichs
 
@@ -215,8 +230,8 @@ Der Filterabgleich P14 nimmt die Drehzahlen nur für LS1 bis LS3 auf, für LS4 g
 | Stand | Anzahl | Adressen |
 |---|---|---|
 | geklärt (gesichert oder hohe Konfidenz) | 14 (54 %) | `A0 A2 A6 AC B0 B2 B4 B6 B7 B9 BA BB BC BD` |
-| teilweise geklärt | 5 (19 %) | `A9 AB AD AF` (siehe oben), `BE` (wechselt mit `0xBC`, übrige Bits offen) |
-| offen, mit Inhalt | 3 (12 %) | `A8`, `AA` (16–18, vermutlich Temperaturen), `B8` (konstant 123) |
+| teilweise geklärt | 7 (27 %) | `A9 AB AD AF` (siehe oben), `A8 AA` (vermutlich Zuluft), `BE` (wechselt mit `0xBC`, übrige Bits offen) |
+| offen, mit Inhalt | 1 (4 %) | `B8` (konstant 123) |
 | offen, immer 0 | 4 (15 %) | `A4 A7 AE B1` |
 
 ### Das Gerät rechnet die Heizleistung mit festem Wirkungsgrad
