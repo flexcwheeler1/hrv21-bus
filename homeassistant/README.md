@@ -47,6 +47,8 @@ Mit [../esphome/hrv21.yaml](../esphome/hrv21.yaml) (Gerätename `hrv21`) entsteh
 | Außenluft (vermutlich) | `sensor.hrv21_hrv_zuluft_temperatur_kandidat` | 0xA6 |
 | Abluft (Kandidat) | `sensor.hrv21_hrv_abluft_temperatur_kandidat` | 0xAC |
 | Zuluft (Kandidat) | `sensor.hrv21_hrv_reg_aa_roh` (Rohwert, 255 − Rohwert mod 256) | 0xAA |
+| Eingesparte Heizleistung (Gerät, W) | `sensor.hrv21_hrv_luftmenge_vorgabe_roh` (früher „Luftmenge Vorgabe (roh)“) | 0xA0/A2 (sehr wahrscheinlich, ungeprüft) |
+| Abluft genau (vorläufig) | `sensor.hrv21_hrv_reg_ba_roh_bedeutung_offen`: 4,7 + (255 − Rohwert mod 256) / 10 | 0xBA (Kandidat) |
 | Zuluft-/Abluft-Drehzahl | `sensor.hrv21_hrv_zuluft_drehzahl`, `sensor.hrv21_hrv_abluft_drehzahl` | 0xB0/B2, 0xB4/B6 |
 
 ## Alle anpassbaren Stellen
@@ -63,12 +65,13 @@ Mit [../esphome/hrv21.yaml](../esphome/hrv21.yaml) (Gerätename `hrv21`) entsteh
 ## Wärmerückgewinnung: Vorsicht
 
 - Die Zuordnung der drei Temperaturregister ist am Display (Seite Z2) **nicht bestätigt**.
-- Der Bus liefert nur **ganze Grad**. Deshalb arbeitet der Wirkungsgrad mit 24-h-Mitteln (`average_step`, `keep_last_sample`) und ist erst nach etwa einem Tag aussagekräftig. Er ist nur gültig, wenn Abluft − Außenluft ≥ 8 K gilt, darunter zeigt die Grafik „–“.
+- Die Außenluft kommt nur in **ganzen Grad**, die Abluft vorläufig mit Zehnteln (0xBA). Deshalb arbeitet der Wirkungsgrad mit 24-h-Mitteln (`average_step`, `keep_last_sample`) und ist erst nach etwa einem Tag aussagekräftig. Er ist nur gültig, wenn das 24-h-Mittel von Abluft − Außenluft mindestens 5 K beträgt, darunter zeigt die Grafik „–“.
 - **Herstellermaximum des Wärmetauschers: 88 %.** Werte darüber deuten auf Rundung oder auf eine falsche Zuordnung hin. Die Grafik zeigt dann „≥ 88 %“, der Sensor behält den Rohwert (Attribut `ueber_herstellermaximum_88`). Zeigen Zuluft und Abluft denselben Wert, ist die Zahl aussagelos.
-- Rückgewonnene Leistung: `0,34 · Luftmenge · (Zuluft − Außenluft)`, nie negativ. Die Energie ist das Integral (Methode links, `max_sub_interval` 5 min).
+- Rückgewonnene Leistung: direkt der Gerätewert (Register A0/A2, vermutlich eingesparte Heizleistung in W). Die Energie ist das Integral (Methode links, `max_sub_interval` 5 min).
+- Wirkungsgrad = Mittel(Temperaturanhebung) / Mittel(Abluft genau − Außenluft) · 100, beide über 24 h, mit Temperaturanhebung = Leistung / (0,34 · Luftmenge). Luftmenge und Leistung müssen aus demselben Moment stammen: nach einem Stufenwechsel ist die Temperaturanhebung 60 s lang ungültig.
 
 ## Hinweise
 
 - Das Filter-Zählen per `history_stats` taugt hier nicht, weil der Recorder nur wenige Tage behält. Deshalb zählt eine Automation alle 5 Minuten Betriebsstunden hoch. Ausfallzeiten von Home Assistant werden nicht mitgezählt.
-- **Geprüft:** Beide Packages starten in Home Assistant 2026.12.3 mit simulierten ESP-Sensoren. Alle Entity-IDs existieren, Anzeige-Sensor, Wirkungsgrad, Drehzahl-Referenz und Filterwarnung arbeiten wie erwartet. Die Grafik ist in Handybreite hell und dunkel gerendert. Die Logik läuft mit eigenen IDs in einer echten Installation.
+- **Geprüft:** Beide Packages starten in Home Assistant 2026.12.3 mit simulierten ESP-Sensoren. Alle Entity-IDs der Packages im Dashboard existieren, die direkt genannten ESP-Sensoren sind nur mit den Namen in `esphome/hrv21.yaml` abgeglichen. Leistung, Temperaturanhebung und Wirkungsgrad liefern die erwarteten Werte (117 W, 70 m³/h, 5,3 K → 92,8 %); nach einem Stufenwechsel setzt der Wirkungsgrad kurz aus (im Test rund 90 s) und kommt dann wieder. Die Grafik ist in Handybreite hell und dunkel gerendert. Die Logik läuft mit eigenen IDs in einer echten Installation.
 - **Nicht geprüft:** das ganze Dashboard mit Kernkarten im Browser. Andere Home-Assistant-Versionen sind ungeprüft.
