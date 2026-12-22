@@ -18,6 +18,11 @@ class Hrv21Bus : public Component {
   void set_d0_pin(InternalGPIOPin *pin) { this->d0_pin_ = pin; }
   void set_d1_pin(InternalGPIOPin *pin) { this->d1_pin_ = pin; }
   void add_raw_sensor(uint8_t addr, sensor::Sensor *s) { this->raw_.push_back({addr, s, -1.0f}); }
+  void set_exhaust_rpm_sensor(sensor::Sensor *s) { this->add_pair_(0xB4, 0xB6, s, 30000); }   // hi, lo
+  void set_supply_rpm_sensor(sensor::Sensor *s) { this->add_pair_(0xB0, 0xB2, s, 30000); }
+  void set_airflow_raw_sensor(sensor::Sensor *s) { this->add_pair_(0xA0, 0xA2, s, 0); }       // roh, Faktor offen
+  void set_supply_temp_sensor(sensor::Sensor *s) { this->supply_temp_ = s; }                  // 0xA6, Kandidat
+  void set_exhaust_temp_sensor(sensor::Sensor *s) { this->exhaust_temp_ = s; }                // 0xAC, Kandidat
   void set_log_frames(bool v) { this->log_frames_ = v; }
   void set_validate_d0(bool v) { this->validate_d0_ = v; }
   void set_bus_timeout_ms(uint32_t v) { this->bus_timeout_ms_ = v; }
@@ -68,6 +73,30 @@ class Hrv21Bus : public Component {
   void finish_frame_();
   void handle_frame_(uint8_t addr, uint16_t data9);
   void on_overflow_();
+  // Zwei Register bilden eine 16-Bit-Zahl (Hi-Byte * 256 + Lo-Byte), nur aus demselben Polling-Zyklus
+  struct Pair {
+    uint8_t hi_addr, lo_addr;
+    sensor::Sensor *sensor;
+    uint32_t rate_ms;  // 0 = nur bei Aenderung, sonst hoechstens alle rate_ms
+    uint8_t hi{0}, lo{0};
+    uint32_t t_hi{0}, t_lo{0};  // Frame-Start in us
+    bool fresh_hi{false}, fresh_lo{false};
+    int32_t hist[3]{0, 0, 0};
+    uint8_t n{0}, pos{0};
+    uint32_t last_pub_ms{0}, last_update_ms{0};
+    bool published{false}, stale{false};
+    float last_value{-1.0f};
+  };
+  std::vector<Pair> pairs_;
+  void add_pair_(uint8_t hi, uint8_t lo, sensor::Sensor *s, uint32_t rate_ms) {
+    this->pairs_.push_back(Pair{hi, lo, s, rate_ms});
+  }
+  void update_pair_(Pair &p, uint8_t addr, uint16_t data, uint32_t now);
+  void check_stale_(uint32_t now);
+  sensor::Sensor *supply_temp_{nullptr};
+  sensor::Sensor *exhaust_temp_{nullptr};
+  float last_supply_temp_{-1}, last_exhaust_temp_{-1};
+  static inline uint8_t val_(uint16_t data9) { return (uint8_t) (255 - (data9 & 0xFF)); }
   static bool is_known_addr_(uint8_t addr);
   // Begrenztes Seen-Set: true, wenn (key) neu ist und noch Platz war -> nur dann loggen (kein Log-Flut)
   bool first_seen_(uint32_t *set, uint8_t *n, uint32_t key);

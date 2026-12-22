@@ -6,26 +6,23 @@ Liest den Bedienteil-Bus der Buderus Logavent HRV21 mit einem ESP32 mit und lief
 
 ## Was sie liefert
 
+Zahlenformat: `val(Adresse) = 255 − (niedrige 8 der 9 Datenbits)`, 16-Bit-Zahlen aus Hi-/Lo-Register desselben Zyklus (siehe [../docs/protocol.md](../docs/protocol.md)).
+
 | Entität | Quelle | Status |
 |---|---|---|
-| `stage` (Lüftungsstufe 1–4) | Adressen 0xBD / 0xB9 | gesichert (Mitschnitte) |
-| `setpoint` (Zuluft-Soll, °C) | Adresse 0xB7 | gesichert (Mitschnitte) |
-| `exhaust_raw` (Rohwert, 9 Bit) | Adresse 0xBA | Kandidat Ablufttemperatur. **Nur Rohwert**, keine Umrechnung, keine Einheit |
-| `filter_warning` (**nicht zuverlässig**, siehe unten) | Adresse 0xBC im Zyklus **und** Datenbits wie beobachtet (`11111110111`) | **Widerlegt als Filterwarnung:** 0xBC kommt und geht in Blöcken, auch bei dauerhaft aktiver Warnung (Sitzung 2026-12-21). Der Sensor zeigt nur, ob 0xBC gerade im Zyklus ist. Nicht für Automationen nutzen. |
+| `stage` (Lüftungsstufe 1–4) | `val(0xBD) − 136` (0xB9 als Gegenprobe) | gesichert |
+| `setpoint` (Zuluft-Soll, °C, 0,1 Schritte) | `10 + val(0xB7)/10` | gesichert |
+| `exhaust_rpm`, `supply_rpm` | `val(0xB4)·256 + val(0xB6)`, `val(0xB0)·256 + val(0xB2)` | je 1 Punkt, plausibel. Median über 3 Werte, höchstens alle 30 s; nach 10 min ohne Update unbekannt |
+| `exhaust_temp`, `supply_temp` (Kandidaten) | `val(0xAC)`, `val(0xA6)` | je 1 Punkt, ganze Grad |
+| `airflow_raw` | `val(0xA0)·256 + val(0xA2)` | nur roh, Faktor offen |
+| `exhaust_raw` | `0xBA` | **Bedeutung offen** (nicht Abluft) |
+| `filter_warning` | ob `0xBC` im Zyklus ist | **keine** Filterwarnung, nicht für Automationen nutzen |
 
 Mit `log_frames: true` wird **jeder Frame** (Adresse + 9 Datenbits, Padding ignoriert) ins Log geschrieben, im selben Format wie `tools/hrv_decode.py frames`. Das ist gedacht, um weitere Adressen zuzuordnen.
 
-## Rohwert-Sensoren und Umrechnung (`raw`)
+## Weitere Rohwerte (`raw`)
 
-Mit `raw:` legst du beliebige Adressen als Sensoren an (9-Bit-Rohwert, nur bei Änderung veröffentlicht). Die Umrechnung steht **in der YAML** (`filters`), nicht im Code, und lässt sich ohne Neubau der Komponente anpassen. In `hrv21.yaml` sind drei Schätzungen vorbelegt:
-
-| Sensor | Rechnung | Grundlage |
-|---|---|---|
-| Abluft (Schätzung) | `(0xBA − 192) · 0,1` °C | 375 ↔ 18,3 °C (Display), Skala 0,1 K je Schritt **angenommen** |
-| Abluft-Drehzahl (Schätzung) | `0xB2 · 4,2` U/min | ein Wertepaar (≈ 460 ↔ 1945 U/min) |
-| Zuluft-Drehzahl (Schätzung) | `0xB6 · 4,4` U/min (Median gegen Ausreißer) | ein Wertepaar (≈ 355 ↔ 1580 U/min) |
-
-Das sind **Schätzungen aus je einem Messpunkt**, keine gesicherten Messwerte (Details und Gründe in [../docs/protocol.md](../docs/protocol.md)). Die Rohwerte der Adressen `0xAB`, `0xAF`, `0xA2`, `0xBB`, `0xBE` sind nur zum Zuordnen gedacht (Verlauf im HA-Recorder mit der Außentemperatur vergleichen).
+Mit `raw:` legst du beliebige Adressen als Sensoren an (9-Bit-Rohwert, nur bei Änderung veröffentlicht, mit `filters` begrenzbar). Gedacht zum Zuordnen weiterer Register über Verläufe im HA-Recorder (z. B. `0xA8`, `0xAA`, `0xAB`). Die früheren Umrechnungen aus `0xBA` und `0xB2`/`0xB6` mit eigenen Faktoren sind **widerlegt** und entfernt.
 
 ## Diagnose (alles optional, bewusst wenige Entitäten)
 
@@ -58,4 +55,4 @@ Zum Testen ohne GitHub: Den Ordner `components/hrv21_bus/` neben die YAML legen 
 - Eine Prüfsumme wurde nicht gefunden. Als einzige Plausibilitätsprüfung wird das aus D0 gemessene Adressbit 0 gegen die dekodierte Adresse geprüft (`validate_d0`, Standard an); nicht passende Frames werden verworfen und im Diagnosesensor `frames_rejected` gezählt. Weicht das Padding von `11` ab, steigt `padding_anomalies`; der Frame wird trotzdem verwendet. Bei Störungen können vereinzelt falsche Werte erscheinen.
 - Die D0-Prüfung ist nur an Mitschnitten, nicht am ESP getestet. Kommt nach dem Flashen gar nichts an und `frames_rejected` steigt schnell, setze `validate_d0: false` und schick mir das Log.
 - Senden wird nicht unterstützt.
-- Die Zuordnung von `exhaust_raw` und `filter_warning` ist nicht gesichert.
+- Temperaturen und Drehzahlen beruhen auf je einem Displaypunkt; `exhaust_raw` (0xBA) und `filter_warning` (0xBC) sind nicht zugeordnet.

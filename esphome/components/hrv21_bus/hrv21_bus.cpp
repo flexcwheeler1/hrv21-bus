@@ -1,4 +1,6 @@
 #include "hrv21_bus.h"
+#include <algorithm>
+#include <cmath>
 
 namespace esphome {
 namespace hrv21_bus {
@@ -6,8 +8,7 @@ namespace hrv21_bus {
 static const char *const TAG = "hrv21_bus";
 
 // Lueftungsstufe aus Adresse 0xBD und 0xB9 (11 Datenbits), siehe docs/protocol.md
-// 9 Datenbits (die 11-Bit-Werte der Doku ohne die 2 Padding-Bits am Ende)
-static const uint16_t STAGE_BD[4] = {0b101110110, 0b101110101, 0b101110100, 0b101110011};
+// 0xB9: Tabelle (9 Datenbits). 0xBD wird ueber val(BD) - 136 ausgewertet (siehe docs/protocol.md).
 static const uint16_t STAGE_B9[4] = {0b111110001, 0b111101101, 0b111100101, 0b111011101};
 
 // Die 25 Adressen des Polling-Zyklus (siehe docs/protocol.md)
@@ -61,7 +62,13 @@ void Hrv21Bus::dump_config() {
   LOG_SENSOR("  ", "Padding-Abweichungen", this->padding_anomalies_s_);
   LOG_SENSOR("  ", "Stufe", this->stage_);
   LOG_SENSOR("  ", "Sollwert", this->setpoint_);
-  LOG_SENSOR("  ", "Abluft roh", this->exhaust_raw_);
+  LOG_SENSOR("  ", "0xBA roh (Bedeutung offen)", this->exhaust_raw_);
+  LOG_SENSOR("  ", "Zuluft-Temperatur (Kandidat)", this->supply_temp_);
+  LOG_SENSOR("  ", "Abluft-Temperatur (Kandidat)", this->exhaust_temp_);
+  for (auto &p : this->pairs_) {
+    ESP_LOGCONFIG(TAG, "  Paar 0x%02X*256+0x%02X", p.hi_addr, p.lo_addr);
+    LOG_SENSOR("    ", "Sensor", p.sensor);
+  }
   LOG_BINARY_SENSOR("  ", "Filterwarnung", this->filter_warning_);
   for (auto &r : this->raw_) {
     ESP_LOGCONFIG(TAG, "  Rohwert Adresse 0x%02X", r.addr);
@@ -104,6 +111,7 @@ void Hrv21Bus::loop() {
     this->finish_frame_();
   }
   this->publish_diag_(millis());
+  this->check_stale_(millis());
   // Filterwarnung zuruecknehmen: 0xBC kam seit mehr als einem Polling-Zyklus nicht mehr
   uint32_t now = millis();
   if (this->filter_warning_ != nullptr && this->filter_state_ != 0 && this->frames_ > 0 &&
@@ -229,6 +237,69 @@ bool Hrv21Bus::d0_matches_(uint8_t addr) {
   return width_u(D0_RUN_A) == (odd ? 3 : 4) && width_u(D0_RUN_B) == (odd ? 3 : 2);
 }
 
+void Hrv21Bus::update_pair_(Pair &p, uint8_t addr, uint16_t data, uint32_t now) {
+  uint8_t v = val_(data);
+  if (addr == p.hi_addr) {
+    p.hi = v;
+    p.t_hi = this->frame_t0_;
+    p.fresh_hi = true;
+  } else {
+    p.lo = v;
+    p.t_lo = this->frame_t0_;
+    p.fresh_lo = true;
+  }
+  if (!(p.fresh_hi && p.fresh_lo))
+    return;
+  // nur Hi/Lo aus demselben Polling-Zyklus (die zwei Frames liegen direkt hintereinander, < 0,5 s)
+  int32_t dt = (int32_t) (p.t_hi - p.t_lo);
+  if (dt < 0)
+    dt = -dt;
+  if (dt > 500000) {  // gehoeren nicht zusammen: aeltere Haelfte verwerfen
+    if (addr == p.hi_addr)
+      p.fresh_lo = false;
+    else
+      p.fresh_hi = false;
+    return;
+  }
+  p.fresh_hi = p.fresh_lo = false;
+  p.hist[p.pos] = (int32_t) p.hi * 256 + p.lo;
+  p.pos = (p.pos + 1) % 3;
+  if (p.n < 3)
+    p.n++;
+  if (p.n < 3)
+    return;  // Median ueber 3 Werte: erst nach drei gueltigen Paaren
+  int32_t a = p.hist[0], b = p.hist[1], c = p.hist[2];
+  int32_t med = std::max(std::min(a, b), std::min(std::max(a, b), c));  // Median von 3
+  p.last_update_ms = now;
+  bool was_stale = p.stale;
+  p.stale = false;
+  if (p.sensor == nullptr)
+    return;
+  if (p.rate_ms == 0) {
+    if (p.last_value != (float) med) {
+      p.last_value = med;
+      p.sensor->publish_state((float) med);
+    }
+  } else if (was_stale || !p.published || now - p.last_pub_ms >= p.rate_ms) {
+    p.published = true;
+    p.last_pub_ms = now;
+    p.last_value = med;
+    p.sensor->publish_state((float) med);
+  }
+}
+
+// Nach 10 min ohne gueltiges Paar (z. B. 0xB6 fehlt im kurzen Polling-Zyklus): Wert zuruecknehmen
+void Hrv21Bus::check_stale_(uint32_t now) {
+  for (auto &p : this->pairs_) {
+    if (p.sensor != nullptr && !p.stale && p.n >= 3 && now - p.last_update_ms > 600000) {
+      p.stale = true;
+      p.published = false;
+      p.last_value = -1.0f;
+      p.sensor->publish_state(NAN);
+    }
+  }
+}
+
 void Hrv21Bus::handle_frame_(uint8_t addr, uint16_t data) {  // data = 9 Datenbits
   uint32_t now = millis();
   if (this->frames_ == 0)
@@ -258,41 +329,62 @@ void Hrv21Bus::handle_frame_(uint8_t addr, uint16_t data) {  // data = 9 Datenbi
     }
   }
 
+  for (auto &p : this->pairs_)
+    if (addr == p.hi_addr || addr == p.lo_addr)
+      this->update_pair_(p, addr, data, now);
+
   switch (addr) {
-    case 0xB7: {  // Sollwert: erste 8 Datenbits = 305 - 5*T
-      int byte = data >> 1;  // erste 8 der 9 Datenbits
-      int diff = 305 - byte;
-      if (diff % 5 == 0) {
-        int t = diff / 5;
-        if (t >= 10 && t <= 30 && this->setpoint_ != nullptr && this->last_setpoint_ != (float) t) {
+    case 0xB7: {  // Sollwert: 10 + val/10 (val = 255 - niedrige 8 der 9 Datenbits), 10..30 Grad in 0,1-Schritten
+      int v = val_(data);
+      if (v <= 200 && this->setpoint_ != nullptr) {
+        float t = 10.0f + v / 10.0f;
+        if (this->last_setpoint_ != t) {
           this->last_setpoint_ = t;
           this->setpoint_->publish_state(t);
         }
       }
       break;
     }
-    case 0xBD:
-    case 0xB9: {
-      const uint16_t *tab = (addr == 0xBD) ? STAGE_BD : STAGE_B9;
-      bool found = false;
-      for (int i = 0; i < 4; i++) {
-        if (tab[i] == data) {
-          found = true;
-          if (this->stage_ != nullptr && this->last_stage_ != (float) (i + 1)) {
-            this->last_stage_ = i + 1;
-            this->stage_->publish_state(i + 1);
-          }
-          break;
-        }
-      }
-      if (!found) {  // nur zaehlen und je neuem Wert einmal loggen (max. 8 verschiedene)
-        this->unknown_stage_++;
-        if (this->first_seen_(this->seen_stage_, &this->n_seen_stage_, ((uint32_t) addr << 16) | data))
-          ESP_LOGW(TAG, "0x%02X: unbekannter Stufenwert data9=0x%03X (nicht in Tabelle)", addr, data);
+    case 0xA6:  // Kandidat Zulufttemperatur (ganze Grad, 1 Displaypunkt)
+    case 0xAC: {  // Kandidat Ablufttemperatur (ganze Grad, 1 Displaypunkt)
+      sensor::Sensor *s = (addr == 0xA6) ? this->supply_temp_ : this->exhaust_temp_;
+      float &last = (addr == 0xA6) ? this->last_supply_temp_ : this->last_exhaust_temp_;
+      float t = (float) val_(data);
+      if (s != nullptr && t <= 60.0f && last != t) {  // grobe Plausibilitaet gegen Lesefehler
+        last = t;
+        s->publish_state(t);
       }
       break;
     }
-    case 0xBA: {  // Kandidat Ablufttemperatur: erste 9 Datenbits, Skala offen
+    case 0xBD:
+    case 0xB9: {
+      int stage = 0;
+      bool found = false;
+      if (addr == 0xBD) {  // Stufe = val(BD) - 136
+        stage = (int) val_(data) - 136;
+        found = stage >= 1 && stage <= 4;
+      } else {
+        for (int i = 0; i < 4; i++) {
+          if (STAGE_B9[i] == data) {
+            stage = i + 1;
+            found = true;
+            break;
+          }
+        }
+      }
+      if (found) {
+        if (this->stage_ != nullptr && this->last_stage_ != (float) stage) {
+          this->last_stage_ = stage;
+          this->stage_->publish_state(stage);
+        }
+      } else {  // nur zaehlen und je neuem Wert einmal loggen (max. 8 verschiedene)
+        this->unknown_stage_++;
+        if (this->first_seen_(this->seen_stage_, &this->n_seen_stage_, ((uint32_t) addr << 16) | data))
+          ESP_LOGW(TAG, "0x%02X: unbekannter Stufenwert data9=0x%03X", addr, data);
+      }
+      break;
+    }
+    case 0xBA: {  // Bedeutung OFFEN (nicht Abluft), nur Rohwert
       float raw = (float) data;  // alle 9 Datenbits
       if (this->exhaust_raw_ != nullptr && this->last_exhaust_ != raw) {
         this->last_exhaust_ = raw;

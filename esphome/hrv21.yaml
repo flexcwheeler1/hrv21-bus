@@ -45,46 +45,31 @@ hrv21_bus:
     name: "HRV Bus aktiv"
   diagnostics:        # alle Zaehler in einem Textsensor (ok, rejected, invalid, unknown_addr, overflow, ...)
     name: "HRV Bus Diagnose"
-  stage:
+  # Zahlenformat: val(Adresse) = 255 - (niedrige 8 der 9 Datenbits). Siehe docs/protocol.md.
+  stage:                    # val(0xBD) - 136
     name: "HRV Lüftungsstufe"
-  setpoint:
+  setpoint:                 # 10 + val(0xB7)/10
     name: "HRV Zuluft-Soll"
-  exhaust_raw:
-    name: "HRV Abluft roh (Kandidat)"
-  filter_warning:
+  exhaust_rpm:              # val(0xB4)*256 + val(0xB6), hoechstens alle 30 s, Median ueber 3
+    name: "HRV Abluft-Drehzahl"
+  supply_rpm:               # val(0xB0)*256 + val(0xB2)
+    name: "HRV Zuluft-Drehzahl"
+  supply_temp:              # val(0xA6), Kandidat (1 Displaypunkt: 10 Grad)
+    name: "HRV Zuluft-Temperatur (Kandidat)"
+  exhaust_temp:             # val(0xAC), Kandidat (1 Displaypunkt: 18 Grad)
+    name: "HRV Abluft-Temperatur (Kandidat)"
+  airflow_raw:              # val(0xA0)*256 + val(0xA2): Luftmengen-Vorgabe roh, Faktor offen
+    name: "HRV Luftmenge Vorgabe (roh)"
+  exhaust_raw:              # 0xBA, Bedeutung OFFEN (nicht Abluft)
+    name: "HRV Reg BA (roh, Bedeutung offen)"
+  filter_warning:           # nur ob 0xBC im Zyklus ist, KEINE Filterwarnung
     name: "HRV Zustand 0xBC (nicht Filterwarnung)"
-  # Rohwerte (9 Bit) einzelner Adressen, UMGERECHNET ueber "filters" (hier anpassbar, ohne neu zu bauen).
-  # Die Umrechnungen sind SCHAETZUNGEN aus je einem Messpunkt, keine gesicherten Messwerte
-  # (siehe docs/protocol.md). Zum Nachkalibrieren: Anzeige am Geraet (Startseite, Z1, Z2) mit dem Verlauf
-  # in HA vergleichen und multiply/offset anpassen.
+  # Weitere Rohwerte (9 Bit) zum Zuordnen ueber Verlaeufe in HA (Entitaeten bei Bedarf deaktivieren)
   raw:
-    - address: 0xBA        # Kandidat Ablufttemperatur: Annahme 0,1 K je Schritt, Offset aus 375 = 18,3 Grad
-      name: "HRV Abluft (Schaetzung)"
-      unit_of_measurement: "°C"
-      device_class: temperature
-      accuracy_decimals: 1
-      filters:
-        - offset: -192.0
-        - multiply: 0.1
-        - throttle_average: 60s
-    - address: 0xB2        # Kandidat Drehzahl Abluft: ca. 4,2 U/min je Schritt (1945 U/min bei Wert 460)
-      name: "HRV Abluft-Drehzahl (Schaetzung)"
-      unit_of_measurement: "U/min"
-      icon: "mdi:fan"
-      filters:
-        - median: { window_size: 5, send_every: 5 }
-        - multiply: 4.2
-    - address: 0xB6        # Kandidat Drehzahl Zuluft: ca. 4,4 U/min je Schritt, mit Ausreissern (Median)
-      name: "HRV Zuluft-Drehzahl (Schaetzung)"
-      unit_of_measurement: "U/min"
-      icon: "mdi:fan"
-      filters:
-        - median: { window_size: 5, send_every: 5 }
-        - multiply: 4.4
-    # Suche nach den uebrigen Temperaturen (Aussen, Zuluft, Fortluft): Rohwerte, mit dem Aussentemperatur-Verlauf
-    # aus HA vergleichen. Entitaeten bei Bedarf in HA deaktivieren.
-    - { address: 0xAB, name: "HRV Reg AB (roh)", filters: [ { throttle: 30s } ] }
-    - { address: 0xAF, name: "HRV Reg AF (roh)", filters: [ { throttle: 30s } ] }
-    - { address: 0xA2, name: "HRV Reg A2 (roh)", filters: [ { throttle: 30s } ] }
-    - { address: 0xBB, name: "HRV Reg BB (roh)", filters: [ { throttle: 30s } ] }
-    - { address: 0xBE, name: "HRV Reg BE (roh)", filters: [ { throttle: 30s } ] }
+    - { address: 0xA8, name: "HRV Reg A8 (roh)", filters: [ { throttle: 60s } ] }   # val = 17 in Sitzung, Temperatur?
+    - { address: 0xAA, name: "HRV Reg AA (roh)", filters: [ { throttle: 60s } ] }   # val = 17 in Sitzung, Temperatur?
+    - { address: 0xAB, name: "HRV Reg AB (roh)", filters: [ { throttle: 60s } ] }
+    - { address: 0xAF, name: "HRV Reg AF (roh)", filters: [ { throttle: 60s } ] }
+    - { address: 0xB8, name: "HRV Reg B8 (roh)", filters: [ { throttle: 60s } ] }
+    - { address: 0xBB, name: "HRV Reg BB (roh)", filters: [ { throttle: 60s } ] }
+    - { address: 0xBE, name: "HRV Reg BE (roh)", filters: [ { throttle: 60s } ] }

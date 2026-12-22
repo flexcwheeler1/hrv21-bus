@@ -109,6 +109,65 @@ class SessionTools(unittest.TestCase):
             self.assertEqual(h.check_stats([p])['tot'], 0)
 
 
+SESSION = os.path.join(CAP, 'session_20261221_2150.jsonl')
+
+
+class Values(unittest.TestCase):
+    """Zahlenformat val = 255 - niedrige 8 Bit; Drehzahl = val(hi)*256 + val(lo) (Stand 2026-12-22)."""
+
+    def test_stage_formula_matches_table(self):
+        for d9, st in [(k[:9], v) for k, v in h.STAGE_BD.items()]:
+            self.assertEqual(h.stage_from_bd(d9), st)
+
+    def test_stage_sequences_via_bd_formula(self):
+        # BD-Formel: Stufenfolge je Datei (Lesefehler = None werden ausgeblendet)
+        for name, exp in [('stufe_a', [1, 2]), ('stufe_b', [2, 3]), ('stufe_c', [3, 4]), ('stufe_d', [4, 1])]:
+            fr = [(t, int(a, 2), v[:9]) for t, a, v in h.frames(os.path.join(CAP, name + '.sr'))]
+            seq = []
+            for t, st in h.decode_values(fr)['stage']:
+                if not seq or seq[-1] != st:
+                    seq.append(st)
+            self.assertEqual(seq, exp, name)
+
+    def test_setpoint_formula(self):
+        for t, byte in [(10, 255), (15, 230), (19, 210), (20, 205), (21, 200), (25, 180), (30, 155)]:
+            self.assertAlmostEqual(h.setpoint_from_b7(format((byte << 1) | 1, '09b')), t)
+
+    def test_rpm_session_z1_window(self):
+        # Z1 (menue_5, t = 634..643 s): Display Abluft 1945, Zuluft 1580
+        ses = h.load_session(SESSION)
+        fr = ses['frames']
+        v = h.decode_values(fr)
+        zu = [x for t, x in v['supply_rpm'] if 634 <= t < 643]
+        self.assertGreaterEqual(len(zu), 4)
+        self.assertTrue(all(1570 <= x <= 1600 for x in zu), zu)       # Anzeige 1580
+        # Abluft: B6 fehlt im kurzen Polling-Zyklus -> letzter Wert davor (Wert halten)
+        before = [x for t, x in v['exhaust_rpm'] if t < 634][-5:]
+        self.assertTrue(all(1925 <= x <= 1965 for x in before), before)  # Anzeige 1945
+
+    def test_median3_removes_single_outlier(self):
+        ser = [(0, 1640), (1, 1645), (2, 116), (3, 1652), (4, 1650)]
+        self.assertEqual([x for _, x in h.median3(ser)], [1640, 1645, 1650])
+
+    def test_temperature_candidates_in_session(self):
+        v = h.decode_values(h.load_session(SESSION)['frames'])
+        zu = [x for t, x in v['supply_temp_A6']]
+        ab = [x for t, x in v['exhaust_temp_AC']]
+        self.assertEqual(max(set(zu), key=zu.count), 10)   # Display Z2: Zuluft 10
+        self.assertEqual(max(set(ab), key=ab.count), 18)   # Display Z2: Abluft 18
+
+    def test_airflow_raw_is_1p8_times_setpoint_volume_on_20_12(self):
+        # 20.12.: stufe_a..d -> 126 / 162 / 234 / 306 = 1,8 x (70 / 90 / 130 / 170 m3/h)
+        for name, exp in [('stufe_a', 126), ('stufe_b', 162), ('stufe_c', 234), ('stufe_d', 306)]:
+            fr = [(t, int(a, 2), v[:9]) for t, a, v in h.frames(os.path.join(CAP, name + '.sr'))]
+            vals = [x for t, x in h.decode_values(fr)['airflow_raw']]
+            self.assertIn(exp, vals, name)
+
+    def test_values_command_runs(self):
+        out = run(h.cmd_values, [SESSION, '--from', '634', '--to', '643'])
+        self.assertIn('supply_rpm', out)
+
+
 class CppConsistency(unittest.TestCase):
     """Die Tabellen der ESPHome-Komponente muessen zum Python-Decoder passen (9 Datenbits ohne Padding)."""
 
@@ -121,9 +180,12 @@ class CppConsistency(unittest.TestCase):
         return [int(x.strip()[2:], 2) for x in m.group(1).split(',')]
 
     def test_stage_tables(self):
-        for name, py in [('STAGE_BD', h.STAGE_BD), ('STAGE_B9', h.STAGE_B9)]:
+        for name, py in [('STAGE_B9', h.STAGE_B9)]:
             exp = [int(k[:9], 2) for k, _ in sorted(py.items(), key=lambda kv: kv[1])]
             self.assertEqual(self.table(name), exp, name)
+
+    def test_stage_bd_formula_in_cpp(self):
+        self.assertIn('val_(data) - 136', self.cpp())
 
     def test_known_addresses(self):
         m = re.search(r'KNOWN_ADDR\[25\] = \{([^}]*)\}', self.cpp(), re.S)

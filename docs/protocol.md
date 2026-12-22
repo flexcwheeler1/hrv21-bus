@@ -83,7 +83,7 @@ Gleichbedeutend: invertiertes Byte = 5·(T−10), also 0…100 für 10…30 °C 
 
 ## Kandidaten (noch nicht gesichert)
 
-- **0xBA, 9 Datenbits** (Zahl 373…378 in den Mitschnitten): ändert sich langsam über Stunden um einzelne Schritte und ist von Stufe und Sollwert unabhängig. Passt zur **Ablufttemperatur (Ist)**; die Skala (0,1 °C pro Schritt?) ist offen. Messpunkte: Display 18,3 °C am 20.12. um 21:36 Uhr (`filter_an`: 375), laut Erinnerung ca. 18,7 °C bei den Sollwert-Aufnahmen (378). Mit weiteren Punkten klären (mindestens 3 Punkte für eine lineare Skala).
+- *(überholt, siehe „Zahlenformat und dekodierte Register“: 0xBA wird nicht mehr als Abluft geführt, Bedeutung offen)* **0xBA, 9 Datenbits** (Zahl 373…378 in den Mitschnitten): ändert sich langsam über Stunden um einzelne Schritte und ist von Stufe und Sollwert unabhängig. Passt zur **Ablufttemperatur (Ist)**; die Skala (0,1 °C pro Schritt?) ist offen. Messpunkte: Display 18,3 °C am 20.12. um 21:36 Uhr (`filter_an`: 375), laut Erinnerung ca. 18,7 °C bei den Sollwert-Aufnahmen (378). Mit weiteren Punkten klären (mindestens 3 Punkte für eine lineare Skala).
 - **Filterwarnung (Abluftfilter wechseln):** *(überholt, siehe „Beobachtungen aus der ESP-Sitzung“: 0xBC fehlte bei aktiver Warnung)* Vermutlich an die **Adresse 0xBC** gebunden. In `filter_an` (Display zeigt Warnung, Stufe 1, Soll 19) erscheint 0xBC dreimal, einmal pro Polling-Zyklus, mit Daten `11111110111` (Bit 7 = 0). In **keiner** der 16 anderen Mitschnitte ohne Warnung kommt 0xBC vor; dort hat der Zyklus 25 Adressen, nicht 26. Hypothese: Bei aktiver Warnung kommt eine 26. Adresse in den Zyklus. **Bestätigung steht aus** (Gegenaufnahme `filter_aus` unter gleichen Bedingungen; ein einziger Mitschnitt mit Warnung).
 
 ## Noch offen
@@ -103,19 +103,42 @@ Frames stammen vom ESP (D0-Adressbit geprüft, ohne Padding). Einzelne Lesefehle
 - **Der Polling-Zyklus ist nicht konstant**, sondern wechselt zwischen Zuständen (Ursache offen): kurz (13–19 Adressen, nur 1–4 ungerade, u. a. in den ersten ca. 170 s und beim Seitenblättern in Z1), voll (25 Adressen) und voll + `0xBC` (26 Adressen). Die Aussage „immer 25 Adressen“ gilt also nur für den vollen Zustand.
 - **`0xBC` kommt und geht in Blöcken** (sichtbar etwa 14–190 s und ab ca. 395 s, nicht in 190–395 s), mit fast immer denselben Datenbits `111111101`. Mit `0xBC` ändern sich zugleich `0xBB` (`101100000` → `111100000`, Bit 1) und `0xBE` (`101000000` → `101010000`, Bit 4). Laut Nutzer (aus der Erinnerung, nicht protokolliert) waren rote LED und Meldung „Abluftfilter wechseln“ **auch in 190–395 s an**, als 0xBC fehlte. Damit ist „0xBC = Filterwarnung“ **nicht haltbar**: Es ist ein anderer, wechselnder Zustand, an den auch 0xBB/0xBE gekoppelt sind. Was ihn umschaltet, ist offen (der Nutzer weiß nicht mehr, was kurz vor den Wechseln bei ca. 170 s und ca. 395 s am Gerät gemacht wurde). Die Filterwarnung selbst ist weiter keinem Register zugeordnet; der Test Aus/An steht aus.
 - **`0xBF`** (3 Frames) und **`0x77`** (1 Frame) kamen nur einzeln vor, vermutlich Lesefehler.
-- **`0xB2` und `0xB6` als Drehzahlen (Hypothese, 1 Wertepaar):** Beide zeigen beim Stufenwechsel glatte Hoch- und Runterläufe (Sitzung, t = 250–330 s): `0xB2` fällt von ca. 483 auf 321 und steigt dann wieder auf ca. 458, `0xB6` fällt von ca. 484 auf 262 und steigt auf ca. 360. Im Ruhezustand (Stufe 1) liegen sie bei ≈ 458 (`0xB2`) und ≈ 355 (`0xB6`), das Verhältnis ≈ 1,27. Das Display (Z1) zeigte 1945 U/min Abluft und 1580 U/min Zuluft, Verhältnis ≈ 1,23. Daraus folgt grob **4,2 U/min je Zählschritt bei 0xB2** und ca. 4,4 bei 0xB6, aus nur einem Punkt (und mit einigen Sekunden Zeitversatz zwischen Display und Register). Zuordnung `0xB2` = Abluft, `0xB6` = Zuluft ist **nicht gesichert**. In `0xB6` kommen vereinzelt Ausreißer vor (z. B. 490/484/502 mitten in einem Hochlauf), vermutlich Lesefehler. Die frühere Vermutung „Uhrzeit/Zähler“ ist damit unwahrscheinlicher. Beide Adressen sind gerade, passend zur Richtungs-Hypothese (Wert vom Gerät).
+- *(überholt, siehe „Zahlenformat und dekodierte Register“: richtig ist Hi-/Lo-Byte-Paarung `0xB4`/`0xB6` und `0xB0`/`0xB2`; die Skalen 4,2 und 4,4 waren falsch, die Ausreißer sind Byte-Überläufe)* **`0xB2` und `0xB6` als Drehzahlen (Hypothese, 1 Wertepaar):** Beide zeigen beim Stufenwechsel glatte Hoch- und Runterläufe (Sitzung, t = 250–330 s): `0xB2` fällt von ca. 483 auf 321 und steigt dann wieder auf ca. 458, `0xB6` fällt von ca. 484 auf 262 und steigt auf ca. 360. Im Ruhezustand (Stufe 1) liegen sie bei ≈ 458 (`0xB2`) und ≈ 355 (`0xB6`), das Verhältnis ≈ 1,27. Das Display (Z1) zeigte 1945 U/min Abluft und 1580 U/min Zuluft, Verhältnis ≈ 1,23. Daraus folgt grob **4,2 U/min je Zählschritt bei 0xB2** und ca. 4,4 bei 0xB6, aus nur einem Punkt (und mit einigen Sekunden Zeitversatz zwischen Display und Register). Zuordnung `0xB2` = Abluft, `0xB6` = Zuluft ist **nicht gesichert**. In `0xB6` kommen vereinzelt Ausreißer vor (z. B. 490/484/502 mitten in einem Hochlauf), vermutlich Lesefehler. Die frühere Vermutung „Uhrzeit/Zähler“ ist damit unwahrscheinlicher. Beide Adressen sind gerade, passend zur Richtungs-Hypothese (Wert vom Gerät).
 - Z2 zeigte ganzzahlig „Abluft 18, Zuluft 10“; `0xBA` lag bei `377…380`. Das ist kein neuer Skalenpunkt. Eine **Zulufttemperatur von 10 °C** lässt sich keinem der 25 Register zuordnen (bei gleicher Skala wie 0xBA müsste ein Wert um 290 auftauchen, den es nicht gibt). Auch `Frischluft/Außen` (Display `---`) ist offen.
 - Viele Register liegen konstant bei Werten nahe 511 (`0xA0`, `0xA4`, `0xA7`, `0xAE`, `0xB1`, `0xB0` = 505, `0xB4` = 504, `0xA9`/`0xAD` = 506): vermutlich ungenutzte oder neutrale Felder, **keine Deutung**.
 - Nicht zugeordnet blieben die Anzeigen „Intensivlüftung 59 m“, Volumenströme L1–L4 (70/90/130/170 m³/h), Abluftverhältnis 0 %, Datum/Uhrzeit: In keinem Register ist ein dazu passender, sich ändernder Wert erkennbar. `0xB8` = 388 und `0xB7` (Sollwert) sind konstant.
 
-## Umrechnung in der ESPHome-Beispiel-YAML (Schätzungen)
+## Umrechnung in der ESPHome-Beispiel-YAML (überholt)
 
-`esphome/hrv21.yaml` rechnet über `filters` um: Abluft `(0xBA − 192) · 0,1` °C, Drehzahlen `0xB2 · 4,2` und `0xB6 · 4,4` U/min. Beides sind **Schätzungen aus je einem Punkt**; sie sollen mit mehr Messpunkten (Display auf Zehntelgrad, Z1) nachkalibriert werden.
+*(überholt am 2026-12-22)* Die frühere Beispiel-YAML rechnete `(0xBA − 192) · 0,1` °C und `0xB2 · 4,2` bzw. `0xB6 · 4,4` U/min. Diese Faktoren und Zuordnungen sind **widerlegt**; die Beispiel-YAML verwendet jetzt das Zahlenformat unten.
+
+## Zahlenformat und dekodierte Register (Stand 2026-12-22)
+
+Nachgerechnet an `captures/` und der Sitzung `session_20261221_2150.jsonl` (Prüfung: `tests/test_hrv_decode.py`, Befehl `hrv_decode.py values`).
+
+- **Wert eines Registers:** `val(Adresse) = 255 − (niedrige 8 der 9 Datenbits)`, also invertiert. **Datenbit 8 (MSB der 9 Datenbits) ist in 9106 von 9113 Frames 1**, Bedeutung offen (7 Ausnahmen, vermutlich Lesefehler).
+- **16-Bit-Zahlen** liegen auf zwei Adressen (Hi- und Lo-Byte), die im Polling-Zyklus **direkt hintereinander** kommen: `val(hi)·256 + val(lo)`. Hi und Lo dürfen nur aus **demselben Zyklus** kombiniert werden; sonst entstehen Sprünge um 256 beim Byte-Überlauf. Die früheren „Ausreißer“ in 0xB6 (z. B. 279 → 490) waren solche **Überläufe des Lo-Bytes**, keine Lesefehler.
+- Die alte Sollwertformel (`305 − 5·T` auf den ersten 8 Datenbits) ist **identisch** zu `10 + val/10`: dieselben 7 Punkte, kein Widerspruch.
+
+| Größe | Register | Formel | Beleg | Status |
+|---|---|---|---|---|
+| Lüftungsstufe 1–4 | `0xBD` | `val − 136` | `stufe_a..d`, Sitzung | gesichert |
+| Zuluft-Sollwert | `0xB7` | `10 + val/10` °C | 7 Punkte, Sitzung (19 → 20 → 19) | gesichert |
+| Abluft-Drehzahl | `0xB4` (hi), `0xB6` (lo) | `val(B4)·256 + val(B6)` | Display 1945, Bus 1935–1955 (B6 fehlt im kurzen Zyklus, davor gehalten); Stufen 1–4: ca. 1830 / 2050 / 2430 / 2770 | **1 Punkt**, plausibel |
+| Zuluft-Drehzahl | `0xB0` (hi), `0xB2` (lo) | `val(B0)·256 + val(B2)` | Display 1580, Bus 1577–1592; Stufen 1–4: ca. 1570 / 1670 / 1995 / 2340 | **1 Punkt**, plausibel |
+| Zulufttemperatur (Kandidat) | `0xA6` | `val` in °C | Display Z2: 10, Bus 10 (Sitzung). An den Vortagen 12–13, dort ohne Anzeige | **1 Punkt**, ganze Grad |
+| Ablufttemperatur (Kandidat) | `0xAC` | `val` in °C | Display Z2: 18 (und 18,3 am 20.12.), Bus 18 | **1 Punkt**, ganze Grad |
+| Luftmengen-Vorgabe (roh) | `0xA0` (hi), `0xA2` (lo) | `val(A0)·256 + val(A2)` | 20.12.: 126 / 162 / 234 / 306 = **1,8 ×** (70 / 90 / 130 / 170 m³/h); 21.12.: 174 in Stufe 1 = 2,49 × 70 | Zusammenhang belegt, **Faktor offen** (ändert sich zwischen den Tagen), nur roh ausgeben |
+| `0xA8`, `0xAA` | – | `val` | 18 am 20.12., 17 am 21.12. | nicht zugeordnet (Temperaturen?) |
+| `0xBA` | – | – | driftet langsam (373–381) | **Bedeutung offen**, nicht Abluft |
+| `0xBC` | – | – | kommt und geht in Blöcken | nicht Filterwarnung |
+
+Zuvor als Hypothese geführt und damit **überholt**: `0xB2` = Abluft-Drehzahl (richtig: Lo-Byte der **Zuluft**-Drehzahl), `0xB6` = Zuluft (richtig: Lo-Byte der **Abluft**), Faktoren 4,2 und 4,4, `0xBA` als Ablufttemperatur, `0xB2`/`0xB6` als Uhrzeit.
 
 ## Hypothesen (mittlere Konfidenz, nicht gesichert)
 
 - **D0-Bit = Richtungs-Flag:** gerade Adresse = Wert vom Gerät, ungerade = Vorgabe vom Bedienteil. Dafür spricht, dass `0xB7` (Sollwert) und `0xBD`/`0xB9` (Stufe) ungerade sind. Ob das für alle ungeraden Adressen gilt, ist nicht geprüft. Dazu passt ein Tri-State-Puffer (HEF40098) im Bedienteil. Das ist eine Deutung, kein Beleg; ein Gegenbeispiel wurde nicht gesucht.
-- **0xBA = Ablufttemperatur:** 375 ↔ 18,3 °C, Skala offen, erst 1 Punkt.
+- ~~0xBA = Ablufttemperatur~~ *(überholt: 0xBA driftet in kleinen Schritten, Bedeutung offen; die Abluft-Kandidaten sind `0xAC`)*.
 - ~~0xBC = Filterwarnung~~ (siehe Beobachtungen: durch die Sitzung vom 2026-12-21 nicht gestützt, 0xBC fehlte bei aktiver Warnung).
 
 Geplante Messungen: [experiments.md](experiments.md).

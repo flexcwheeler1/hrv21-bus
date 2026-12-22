@@ -26,6 +26,11 @@ CONF_EXHAUST_RAW = "exhaust_raw"
 CONF_FILTER_WARNING = "filter_warning"
 CONF_VALIDATE_D0 = "validate_d0"
 CONF_RAW = "raw"
+CONF_EXHAUST_RPM = "exhaust_rpm"
+CONF_SUPPLY_RPM = "supply_rpm"
+CONF_AIRFLOW_RAW = "airflow_raw"
+CONF_SUPPLY_TEMP = "supply_temp"
+CONF_EXHAUST_TEMP = "exhaust_temp"
 CONF_ADDRESS = "address"
 CONF_DIAGNOSTICS = "diagnostics"
 CONF_BUS_ACTIVE = "bus_active"
@@ -68,12 +73,26 @@ CONFIG_SCHEMA = cv.Schema(
                 {cv.Required(CONF_ADDRESS): cv.hex_uint8_t}
             )
         ),
+        # Zahlenformat: val(Adresse) = 255 - (9 Datenbits & 0xFF); Drehzahl = val(hi) * 256 + val(lo)
+        cv.Optional(CONF_EXHAUST_RPM): sensor.sensor_schema(
+            unit_of_measurement="rpm", accuracy_decimals=0, icon="mdi:fan", state_class=STATE_CLASS_MEASUREMENT
+        ),
+        cv.Optional(CONF_SUPPLY_RPM): sensor.sensor_schema(
+            unit_of_measurement="rpm", accuracy_decimals=0, icon="mdi:fan", state_class=STATE_CLASS_MEASUREMENT
+        ),
+        cv.Optional(CONF_AIRFLOW_RAW): sensor.sensor_schema(accuracy_decimals=0, icon="mdi:air-filter"),
+        cv.Optional(CONF_SUPPLY_TEMP): sensor.sensor_schema(
+            unit_of_measurement="°C", accuracy_decimals=0, device_class="temperature", state_class=STATE_CLASS_MEASUREMENT
+        ),
+        cv.Optional(CONF_EXHAUST_TEMP): sensor.sensor_schema(
+            unit_of_measurement="°C", accuracy_decimals=0, device_class="temperature", state_class=STATE_CLASS_MEASUREMENT
+        ),
         cv.Optional(CONF_STAGE): sensor.sensor_schema(
             accuracy_decimals=0, icon="mdi:fan", state_class=STATE_CLASS_MEASUREMENT
         ),
         cv.Optional(CONF_SETPOINT): sensor.sensor_schema(
             unit_of_measurement="°C",
-            accuracy_decimals=0,
+            accuracy_decimals=1,
             icon="mdi:thermometer",
             state_class=STATE_CLASS_MEASUREMENT,
         ),
@@ -109,6 +128,11 @@ async def to_code(config):
 
     for conf in config.get(CONF_RAW, []):
         cg.add(var.add_raw_sensor(conf[CONF_ADDRESS], await sensor.new_sensor(conf)))
+    for key, setter in ((CONF_EXHAUST_RPM, var.set_exhaust_rpm_sensor), (CONF_SUPPLY_RPM, var.set_supply_rpm_sensor),
+                        (CONF_AIRFLOW_RAW, var.set_airflow_raw_sensor), (CONF_SUPPLY_TEMP, var.set_supply_temp_sensor),
+                        (CONF_EXHAUST_TEMP, var.set_exhaust_temp_sensor)):
+        if key in config:
+            cg.add(setter(await sensor.new_sensor(config[key])))
     if CONF_STAGE in config:
         cg.add(var.set_stage_sensor(await sensor.new_sensor(config[CONF_STAGE])))
     if CONF_SETPOINT in config:
