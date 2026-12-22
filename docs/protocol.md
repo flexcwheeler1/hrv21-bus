@@ -126,16 +126,16 @@ Nachgerechnet an `captures/` und der Sitzung `session_20261221_2150.jsonl` (Prü
 | Zuluft-Sollwert | `0xB7` | `10 + val/10` °C | 7 Punkte, Sitzung (19 → 20 → 19) | gesichert |
 | Abluft-Drehzahl | `0xB4` (hi), `0xB6` (lo) | `val(B4)·256 + val(B6)` | Display 1945, Bus 1935–1955 (B6 fehlt im kurzen Zyklus, davor gehalten); Stufen 1–4: ca. 1830 / 2050 / 2430 / 2770 | **1 Punkt**, plausibel |
 | Zuluft-Drehzahl | `0xB0` (hi), `0xB2` (lo) | `val(B0)·256 + val(B2)` | Display 1580, Bus 1577–1592; Stufen 1–4: ca. 1570 / 1670 / 1995 / 2340 | **1 Punkt**, plausibel |
-| Zulufttemperatur (Kandidat) | `0xA6` | `val` in °C | Display Z2: 10, Bus 10 (Sitzung). An den Vortagen 12–13, dort ohne Anzeige | **1 Punkt**, ganze Grad |
-| Ablufttemperatur (Kandidat) | `0xAC` | `val` in °C | Display Z2: 18 (und 18,3 am 20.12.), Bus 18 | **1 Punkt**, ganze Grad |
+| Außenlufttemperatur (vermutlich) | `0xA6` | `val` in °C | Bus 10 in der Sitzung, am Display Z2 als „Zuluft 10“ notiert; 12–13 am 20.12., 8 am 22.12. | **Zuordnung widersprüchlich**, mittlere bis hohe Konfidenz für Außenluft, siehe unten |
+| Ablufttemperatur (Kandidat) | `0xAC` | `val` in °C | Display Z2: 18, Bus 18 (21.12.). Standardanzeige 18,3 am 20.12., Bus 18; laut Anleitung S. 27 zeigt sie dort die Ablufttemperatur | 2 Ablesungen, aber beide bei 18 |
 | Luftmengen-Vorgabe (roh) | `0xA0` (hi), `0xA2` (lo) | `val(A0)·256 + val(A2)` | 20.12.: 126 / 162 / 234 / 306 = **1,8 ×** (70 / 90 / 130 / 170 m³/h); 21.12.: 172–180 in Stufe 1, 221–224 in Stufe 2 (≈ 2,49 × 70 / 90) | Zusammenhang belegt, **Faktor offen** (ändert sich zwischen den Tagen), nur roh ausgeben |
-| `0xA8`, `0xAA` | – | `val` | 18 am 20.12., 17 am 21.12. | nicht zugeordnet (Temperaturen?) |
+| Zulufttemperatur (Kandidat) | `0xA8` oder `0xAA` | `val` in °C | 18 am 20.12., 17 am 21.12., 16 am 22.12., ohne Ablesung am Display | niedrige bis mittlere Konfidenz; auch zweiter Wert der Abluftseite möglich |
 | `0xBA` | – | – | `val` 136–138 am 20.12., 132 → 135 in 13 min am 21.12. abends, 117 am 22.12. morgens: kein monotoner Zähler, Temperaturbezug offen (niedrige Konfidenz) | **Bedeutung offen**, nicht Abluft |
 | `0xBC` | – | – | kommt und geht in Blöcken | nicht Filterwarnung |
 
 **Plausibilität am 2026-12-22, ca. 09:25 (ohne Ablesung am Display):** `0xAC` = 16 bei Raumtemperaturen von 16,5–18 °C nach der Nachtabsenkung (Vorabend: 18). `0xA6` = 8 bei ca. 5–6 °C außen. Das stützt beide Zuordnungen, ersetzt aber keinen zweiten Displaypunkt.
 
-**`0xA6` ist vermutlich die angesaugte Außenluft vor dem Wärmetauscher** (mittlere Konfidenz), obwohl das Display „Zuluft“ schreibt: Der Wert liegt nahe an der Außentemperatur und weit unter der Abluft. Hinter einem arbeitenden Wärmetauscher wäre er deutlich höher. Test: Verlauf von `0xA6` über einige Tage gegen einen Außenfühler legen. Bis dahin keinen Wirkungsgrad daraus rechnen.
+**`0xA6` ist vermutlich die angesaugte Außenluft vor dem Wärmetauscher** (mittlere bis hohe Konfidenz), obwohl in der Sitzung zu Z2 „Zuluft 10“ notiert wurde. Z2 hat laut Anleitung drei Zeilen: Frischluft, Ablufttemp., Zulufttemp.; „Frischluft“ wurde nicht notiert. Der Wert liegt nahe an der Außentemperatur und weit unter der Abluft. Hinter einem arbeitenden Wärmetauscher wäre er deutlich höher. Test: Verlauf von `0xA6` über einige Tage gegen einen Außenfühler legen. Einen Wirkungsgrad daraus nur als vorläufig ausgeben.
 
 **Kurzer Polling-Zyklus: Das Gerät fragt zeitweise schneller ab, und der alte Decoder verlor dabei Frames** (am ESP bestätigt, 2026-12-22). Dass Adressen fehlten, lag also vermutlich am Decoder, das schnellere Tempo am Gerät. Bis 2026-12-22 verlangte der Decoder eine Pause ≥ 8 U vor jedem Frame. Frames mit kürzerer Pause verschmolzen und gingen verloren. Belege:
 
@@ -150,6 +150,18 @@ Aussagen oben zu kurzen Zyklen und fehlenden Adressen sind damit **überholt**: 
 Kurze Zyklen traten fast nur zusammen mit `0xBC` auf (je nach Zählweise 128 von 133 oder 124 von 124). Der Grund ist **offen**. Die zusätzliche Adresse erklärt es nicht: Volle Zyklen mit `0xBC` sind länger, nicht dichter.
 
 Zuvor als Hypothese geführt und damit **überholt**: `0xB2` = Abluft-Drehzahl (richtig: Lo-Byte der **Zuluft**-Drehzahl), `0xB6` = Zuluft (richtig: Lo-Byte der **Abluft**), Faktoren 4,2 und 4,4, `0xBA` als Ablufttemperatur, `0xB2`/`0xB6` als Uhrzeit.
+
+## Angaben aus der Anleitung
+
+Quelle: Installations- und Wartungsanleitung Logavent HRV21 V2/31/41, 6 720 649 004 (2013/02), gedruckte Seitenzahlen.
+
+- **Fühler:** Pt1000 für Zuluft (X4), Abluft (X5) und Außenluft (X6) sind ab Werk verdrahtet; Außentemperatur (X2) und Nachheizung (X3) sind Zubehör (S. 9, 11). Fehlen sie, zeigt Z3 vermutlich `---`.
+- **Zuluft unter 6 °C:** Das Gerät schaltet mit Störung 11 ab (S. 36). Zusammen mit dem nächsten Punkt spricht das gegen `0xA6` als Zuluft.
+- **Zuluft und Abluft** sollen höchstens 4,5 K auseinanderliegen, darüber schaltet ein Vorheizregister zu (S. 16). `0xA6` lag 8 K unter der Abluft.
+- **Wärmebereitstellungsgrad** der HRV21 V2: höchstens 88 % (S. 11). Höhere Rechenwerte deuten auf Rundung (der Bus liefert ganze Grad) oder eine falsche Zuordnung.
+- **Luftmengen** ab Werk: 70 / 90 / 130 / 170 m³/h, einstellbar in P12 (S. 11, 34).
+- **Filtermeldung:** Sie beruht auf der **Drehzahl** der Gebläse. P14 (Filterabgleich) nimmt die Sollwerte für die Stufen 1 bis 3 auf (S. 34). Für eine eigene Überwachung sind deshalb die Drehzahlen `0xB0`/`0xB2` und `0xB4`/`0xB6` bei fester Stufe geeignet.
+- **Sollwert (`0xB7`):** Aktiv erwärmt wird die Zuluft nur mit einem Nachheizregister (S. 31).
 
 ## Hypothesen (mittlere Konfidenz, nicht gesichert)
 

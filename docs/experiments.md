@@ -11,7 +11,8 @@ Reihenfolge ist Absicht. Neue Mitschnitte unter `captures/` ablegen (kurz, 5 s p
 
 ## b) Zweiter Displaypunkt für die Temperaturen (0xA6, 0xAC)
 
-- Seite Z2 ablesen, wenn die Werte deutlich von den ersten (Zuluft 10, Abluft 18) abweichen, und mit `supply_temp`/`exhaust_temp` in HA vergleichen.
+- Seite Z2 fotografieren und **alle drei Zeilen** (Frischluft, Ablufttemp., Zulufttemp.) mit `val` von `0xA6`, `0xA8`, `0xAA` und `0xAC` zur selben Zeit vergleichen. Am besten, wenn Zuluft und Abluft am Display verschieden sind.
+- Seite „aktuell eingesparte Heizleistung“ mit ablesen und mit 0,34 · Luftmenge · (Zuluft − Außenluft) vergleichen.
 - `0xA6` über einige Tage gegen einen Außenfühler legen: Läuft er mit, ist es die angesaugte Außenluft.
 - `0xBA` ist nicht mehr als Abluft geführt, Bedeutung offen.
 
