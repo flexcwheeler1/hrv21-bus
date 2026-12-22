@@ -11,14 +11,14 @@ views:
     icon: mdi:fan
     cards:
       - type: picture-elements
-        image: /local/hrv21/waermetauscher.svg?v=2
+        image: /local/hrv21/waermetauscher.svg?v=3
         elements:
           - type: state-label
             entity: sensor.hrv21_anzeige_ubersicht
             attribute: aussen
             style:
               left: 12.5%
-              top: 31.31%
+              top: 30.45%
               width: 18%
               display: block
               text-align: center
@@ -35,7 +35,7 @@ views:
             attribute: abluft
             style:
               left: 90.62%
-              top: 31.31%
+              top: 30.45%
               width: 18%
               display: block
               text-align: center
@@ -46,13 +46,13 @@ views:
               overflow: hidden
             tap_action:
               action: more-info
-              entity: sensor.hrv21_abluft_kandidat
+              entity: sensor.hrv21_abluft_genau_vorlaufig
           - type: state-label
             entity: sensor.hrv21_anzeige_ubersicht
             attribute: zuluft
             style:
               left: 90.62%
-              top: 67.76%
+              top: 65.91%
               width: 18%
               display: block
               text-align: center
@@ -69,7 +69,7 @@ views:
             attribute: rpm_zuluft
             style:
               left: 70.62%
-              top: 71.78%
+              top: 69.82%
               width: 16%
               display: block
               text-align: center
@@ -86,7 +86,7 @@ views:
             attribute: rpm_abluft
             style:
               left: 29.38%
-              top: 71.78%
+              top: 69.82%
               width: 16%
               display: block
               text-align: center
@@ -103,7 +103,7 @@ views:
             attribute: wirkungsgrad
             style:
               left: 50.0%
-              top: 38.32%
+              top: 37.27%
               width: 20%
               display: block
               text-align: center
@@ -121,7 +121,7 @@ views:
             attribute: leistung
             style:
               left: 50.0%
-              top: 53.08%
+              top: 51.64%
               width: 20%
               display: block
               text-align: center
@@ -139,7 +139,7 @@ views:
             attribute: stufe
             style:
               left: 30.0%
-              top: 91.4%
+              top: 88.91%
               width: 18%
               display: block
               text-align: center
@@ -156,7 +156,7 @@ views:
             attribute: luftmenge
             style:
               left: 70.0%
-              top: 91.4%
+              top: 88.91%
               width: 18%
               display: block
               text-align: center
@@ -173,7 +173,7 @@ views:
             attribute: hinweis
             style:
               left: 50.0%
-              top: 97.66%
+              top: 95.27%
               width: 96%
               display: block
               text-align: center
@@ -203,7 +203,7 @@ views:
           - entity: sensor.hrv21_luftungsstufe
       - type: markdown
         title: Wärmerückgewinnung (vorläufig)
-        content: Zuordnung der Register noch nicht am Display (Seite Z2) bestätigt. Herstellermaximum 88 %, Anzeige darüber als ≥ 88 %. Gültig nur bei Abluft − Außenluft ≥ 8 K.
+        content: Zuordnung der Register noch nicht am Display (Seite Z2) bestätigt. Herstellermaximum 88 %, Anzeige darüber als ≥ 88 %. Gültig nur bei Abluft − Außenluft ≥ 5 K (24-h-Mittel).
       - type: gauge
         entity: sensor.hrv21_warmeruckgewinnungsgrad_vorlaufig
         name: Wirkungsgrad (24-h-Mittel, vorläufig)
@@ -230,8 +230,8 @@ views:
         entities:
           - entity: sensor.hrv21_aussenluft_vermutlich
             name: Außenluft (vermutlich)
-          - entity: sensor.hrv21_abluft_kandidat
-            name: Abluft (Kandidat)
+          - entity: sensor.hrv21_abluft_genau_vorlaufig
+            name: Abluft (genau, vorläufig)
           - entity: sensor.hrv21_zuluft_kandidat
             name: Zuluft (Kandidat)
       - type: conditional
@@ -302,7 +302,8 @@ views:
         entities:
           - binary_sensor.hrv21_hrv_bus_aktiv
           - sensor.hrv21_hrv_bus_diagnose
-          - sensor.hrv21_hrv_luftmenge_vorgabe_roh
+          - entity: sensor.hrv21_hrv_luftmenge_vorgabe_roh
+            name: Eingesparte Heizleistung (Gerät)
           - sensor.hrv21_hrv_reg_ba_roh_bedeutung_offen
           - binary_sensor.hrv21_hrv_zustand_0xbc_nicht_filterwarnung
           - sensor.hrv21_hrv_reg_a8_roh

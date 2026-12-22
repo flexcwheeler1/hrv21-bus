@@ -11,6 +11,8 @@
 #   sensor.hrv21_hrv_zuluft_temperatur_kandidat     Register A6, vermutlich Aussenluft
 #   sensor.hrv21_hrv_abluft_temperatur_kandidat     Register AC (Kandidat)
 #   sensor.hrv21_hrv_reg_aa_roh                     Register AA roh (Zuluft, Kandidat)
+#   sensor.hrv21_hrv_reg_ba_roh_bedeutung_offen     Register BA roh (Abluft genau, vorlaeufig)
+#   sensor.hrv21_hrv_luftmenge_vorgabe_roh          Register A0/A2 (vermutlich eingesparte Heizleistung, W)
 #   sensor.hrv21_hrv_zuluft_drehzahl                U/min
 #   sensor.hrv21_hrv_abluft_drehzahl                U/min
 # Alle anderen Teile (Package 2, Dashboard) lesen nur die Alias-Sensoren "sensor.hrv21_...".
@@ -193,6 +195,24 @@ template:
         state_class: measurement
         availability: "{{ states('sensor.hrv21_hrv_reg_aa_roh') | is_number }}"
         state: "{{ 255 - ((states('sensor.hrv21_hrv_reg_aa_roh') | int(0)) % 256) }}"
+      # Geraetewert Register A0/A2: sehr wahrscheinlich die eingesparte Heizleistung in W (vorher "Luftmenge Vorgabe (roh)")
+      - name: "HRV21 Eingesparte Heizleistung (Gerät)"
+        unique_id: hrv21_eingesparte_heizleistung
+        unit_of_measurement: "W"
+        device_class: power
+        state_class: measurement
+        icon: mdi:heat-wave
+        availability: "{{ states('sensor.hrv21_hrv_luftmenge_vorgabe_roh') | is_number }}"
+        state: "{{ states('sensor.hrv21_hrv_luftmenge_vorgabe_roh') | float(0) | round(1) }}"
+      # Abluft genau = 4,7 + (255 - (Rohwert Register BA mod 256)) / 10, eine Nachkommastelle (vorlaeufig)
+      - name: "HRV21 Abluft genau (vorläufig)"
+        unique_id: hrv21_abluft_genau
+        unit_of_measurement: "°C"
+        device_class: temperature
+        state_class: measurement
+        icon: mdi:thermometer
+        availability: "{{ states('sensor.hrv21_hrv_reg_ba_roh_bedeutung_offen') | is_number }}"
+        state: "{{ (4.7 + (255 - ((states('sensor.hrv21_hrv_reg_ba_roh_bedeutung_offen') | int(0)) % 256)) / 10) | round(1) }}"
       - name: "HRV21 Zuluft-Drehzahl"
         unique_id: hrv21_zuluft_drehzahl
         unit_of_measurement: "U/min"
