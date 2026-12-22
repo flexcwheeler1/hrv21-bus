@@ -1,0 +1,99 @@
+# SPDX-License-Identifier: MIT
+# HRV21 (Buderus Logavent) - Package Teil 2: Waermerueckgewinnung, VORLAEUFIG
+# Braucht packages/hrv21.yaml (Alias-Sensoren sensor.hrv21_...).
+#
+# Die Zuordnung der Register ist NICHT bestaetigt (Display Seite Z2):
+#   Aussenluft = Register A6 (vermutlich), Abluft = Register AC (Kandidat), Zuluft = Register AA (Kandidat).
+# Herstellermaximum des Waermetauschers: 88 %. Werte darueber deuten auf Rundung (der Bus liefert nur ganze Grad)
+# oder auf eine falsche Zuordnung hin. Zeigen Zuluft und Abluft denselben Wert, ist der Wirkungsgrad aussagelos.
+#
+# Hinweis: statistics, integration und utility_meter sind YAML-Platforms. Sie werden nur beim START von Home Assistant
+# geladen (kein "Neu laden"). Nach dem ersten Einbau also Home Assistant neu starten.
+
+template:
+  - sensor:
+      # Rueckgewonnene Leistung aus aktuellen Werten: 0,34 Wh/(m3*K) * Luftmenge * (Zuluft - Aussenluft); negativ -> 0
+      - name: "HRV21 Rückgewonnene Leistung (vorläufig)"
+        unique_id: hrv21_rueckgewonnene_leistung
+        unit_of_measurement: "W"
+        device_class: power
+        state_class: measurement
+        icon: mdi:heat-wave
+        availability: >-
+          {{ states('sensor.hrv21_luftmenge') | is_number
+             and states('sensor.hrv21_zuluft_kandidat') | is_number
+             and states('sensor.hrv21_aussenluft_vermutlich') | is_number }}
+        state: >-
+          {% set d = states('sensor.hrv21_zuluft_kandidat') | float(0) - states('sensor.hrv21_aussenluft_vermutlich') | float(0) %}
+          {{ [0.34 * (states('sensor.hrv21_luftmenge') | float(0)) * d, 0] | max | round(1) }}
+      # Waermerueckgewinnungsgrad aus den 24-h-Mitteln; nur bei Abluft - Aussenluft >= 8 K (ganze Grad vom Bus); nicht auf 100 % gekappt
+      - name: "HRV21 Wärmerückgewinnungsgrad (vorläufig)"
+        unique_id: hrv21_whrg
+        unit_of_measurement: "%"
+        state_class: measurement
+        icon: mdi:percent
+        availability: >-
+          {% set a = states('sensor.hrv21_aussenluft_mittel_24_h_vorlaufig') %}
+          {% set z = states('sensor.hrv21_zuluft_mittel_24_h_vorlaufig') %}
+          {% set b = states('sensor.hrv21_abluft_mittel_24_h_vorlaufig') %}
+          {{ a | is_number and z | is_number and b | is_number and (b | float(0) - a | float(0)) >= 8 }}
+        state: >-
+          {% set a = states('sensor.hrv21_aussenluft_mittel_24_h_vorlaufig') | float(0) %}
+          {% set z = states('sensor.hrv21_zuluft_mittel_24_h_vorlaufig') | float(0) %}
+          {% set b = states('sensor.hrv21_abluft_mittel_24_h_vorlaufig') | float(0) %}
+          {{ ((z - a) / (b - a) * 100) | round(1) }}
+        attributes:
+          ueber_herstellermaximum_88: >-
+            {% set a = states('sensor.hrv21_aussenluft_mittel_24_h_vorlaufig') | float(0) %}
+            {% set z = states('sensor.hrv21_zuluft_mittel_24_h_vorlaufig') | float(0) %}
+            {% set b = states('sensor.hrv21_abluft_mittel_24_h_vorlaufig') | float(0) %}
+            {{ (b - a) >= 8 and ((z - a) / (b - a) * 100) > 88 }}
+
+sensor:
+  - platform: statistics
+    name: "HRV21 Außenluft Mittel 24 h (vorläufig)"
+    unique_id: hrv21_aussenluft_mittel_24h
+    entity_id: sensor.hrv21_aussenluft_vermutlich
+    state_characteristic: average_step
+    keep_last_sample: true
+    sampling_size: 5000
+    max_age:
+      hours: 24
+    precision: 2
+  - platform: statistics
+    name: "HRV21 Abluft Mittel 24 h (vorläufig)"
+    unique_id: hrv21_abluft_mittel_24h
+    entity_id: sensor.hrv21_abluft_kandidat
+    state_characteristic: average_step
+    keep_last_sample: true
+    sampling_size: 5000
+    max_age:
+      hours: 24
+    precision: 2
+  - platform: statistics
+    name: "HRV21 Zuluft Mittel 24 h (vorläufig)"
+    unique_id: hrv21_zuluft_mittel_24h
+    entity_id: sensor.hrv21_zuluft_kandidat
+    state_characteristic: average_step
+    keep_last_sample: true
+    sampling_size: 5000
+    max_age:
+      hours: 24
+    precision: 2
+  # Rueckgewonnene Energie: Integral der Leistung (Methode links), in kWh
+  - platform: integration
+    name: "HRV21 Rückgewonnene Energie (vorläufig)"
+    unique_id: hrv21_rueckgewonnene_energie
+    source: sensor.hrv21_ruckgewonnene_leistung_vorlaufig
+    method: left
+    max_sub_interval:
+      minutes: 5
+    unit_prefix: k
+    unit_time: h
+    round: 3
+
+utility_meter:
+  hrv21_ruckgewonnene_energie_heute:
+    name: "HRV21 Rückgewonnene Energie heute (vorläufig)"
+    source: sensor.hrv21_ruckgewonnene_energie_vorlaufig
+    cycle: daily
