@@ -1,0 +1,267 @@
+# SPDX-License-Identifier: MIT
+# HRV21 (Buderus Logavent) - Home-Assistant-Package, Teil 1: Eingaenge, Stufe/Soll, Luftmenge, Filter
+# Voraussetzung: ESPHome-Geraet "hrv21" mit der Komponente hrv21_bus (esphome/hrv21.yaml in diesem Repo).
+# Gesichert laut docs/protocol.md: Lueftungsstufe und Zuluft-Sollwert. Alles andere ist vorlaeufig oder Kandidat.
+#
+# ===== ANPASSEN: Quell-Entitaeten (nur im Block "Eingangsschicht" weiter unten) =====
+# Mit der Beispiel-YAML aus diesem Repo (Geraetename "hrv21", Entitaetsnamen "HRV ...") entstehen diese IDs.
+# Ist das Geraet in HA einem Bereich zugeordnet, stellt HA den Bereichsnamen oft voran (sensor.<bereich>_hrv21_...).
+#   sensor.hrv21_hrv_luftungsstufe                  Stufe 1-4
+#   sensor.hrv21_hrv_zuluft_soll                    Zuluft-Soll in Grad C
+#   sensor.hrv21_hrv_zuluft_temperatur_kandidat     Register A6, vermutlich Aussenluft
+#   sensor.hrv21_hrv_abluft_temperatur_kandidat     Register AC (Kandidat)
+#   sensor.hrv21_hrv_reg_aa_roh                     Register AA roh (Zuluft, Kandidat)
+#   sensor.hrv21_hrv_zuluft_drehzahl                U/min
+#   sensor.hrv21_hrv_abluft_drehzahl                U/min
+# Alle anderen Teile (Package 2, Dashboard) lesen nur die Alias-Sensoren "sensor.hrv21_...".
+
+input_number:
+  # Luftmenge je Stufe. 0 = Standardwert (Werkseinstellung HRV21 V2, Anleitung 6 720 649 004, S. 16): 70 / 90 / 130 / 170 m3/h.
+  # Am Geraet unter P12 pruefen und bei Abweichung hier eintragen.
+  hrv21_luftmenge_stufe_1:
+    name: "HRV21 Luftmenge Stufe 1 (0 = Standard 70)"
+    min: 0
+    max: 1000
+    step: 1
+    unit_of_measurement: "m³/h"
+    mode: box
+  hrv21_luftmenge_stufe_2:
+    name: "HRV21 Luftmenge Stufe 2 (0 = Standard 90)"
+    min: 0
+    max: 1000
+    step: 1
+    unit_of_measurement: "m³/h"
+    mode: box
+  hrv21_luftmenge_stufe_3:
+    name: "HRV21 Luftmenge Stufe 3 (0 = Standard 130)"
+    min: 0
+    max: 1000
+    step: 1
+    unit_of_measurement: "m³/h"
+    mode: box
+  hrv21_luftmenge_stufe_4:
+    name: "HRV21 Luftmenge Stufe 4 (0 = Standard 170)"
+    min: 0
+    max: 1000
+    step: 1
+    unit_of_measurement: "m³/h"
+    mode: box
+  # Filterintervall in Betriebsstunden. 0 = Platzhalter 3000 h. BITTE den Herstellerwert pruefen und eintragen.
+  hrv21_filterintervall_h:
+    name: "HRV21 Filterintervall (h, 0 = Platzhalter 3000)"
+    icon: mdi:air-filter
+    min: 0
+    max: 20000
+    step: 50
+    unit_of_measurement: h
+    mode: box
+  hrv21_filter_betriebsstunden:
+    name: "HRV21 Filter Betriebsstunden"
+    icon: mdi:timer-outline
+    min: 0
+    max: 100000
+    step: 0.01
+    unit_of_measurement: h
+    mode: box
+  # Verschmutzung ueber die Drehzahl (das Geraet erkennt sie an der Drehzahl, Menue P14): Referenz bei Stufe 1 nach dem Filterwechsel.
+  # 0 = noch keine Referenz uebernommen.
+  hrv21_zuluft_soll_drehzahl_stufe_1:
+    name: "HRV21 Zuluft-Drehzahl Soll Stufe 1 (nach Filterwechsel)"
+    min: 0
+    max: 6000
+    step: 1
+    unit_of_measurement: "U/min"
+    mode: box
+  hrv21_abluft_soll_drehzahl_stufe_1:
+    name: "HRV21 Abluft-Drehzahl Soll Stufe 1 (nach Filterwechsel)"
+    min: 0
+    max: 6000
+    step: 1
+    unit_of_measurement: "U/min"
+    mode: box
+  hrv21_drehzahl_warnschwelle:
+    name: "HRV21 Warnschwelle Drehzahl (+ %, 0 = Standard 15)"
+    min: 0
+    max: 100
+    step: 1
+    unit_of_measurement: "%"
+    mode: box
+
+input_button:
+  hrv21_filter_zuruecksetzen:
+    name: "HRV21 Filter getauscht (Zaehler zuruecksetzen)"
+    icon: mdi:restore
+  hrv21_drehzahl_referenz:
+    name: "HRV21 Drehzahl-Referenz uebernehmen (nur Stufe 1)"
+    icon: mdi:fan-check
+
+automation:
+  - id: hrv21_filter_betriebsstunden_zaehlen
+    alias: "HRV21 - Filter-Betriebsstunden zaehlen"
+    description: "Alle 5 Minuten 5/60 h addieren, solange die Lueftungsstufe groesser 0 ist. (history_stats waere ungeeignet: der Recorder behaelt nur wenige Tage.)"
+    mode: single
+    triggers:
+      - trigger: time_pattern
+        minutes: "/5"
+    conditions:
+      - condition: numeric_state
+        entity_id: sensor.hrv21_luftungsstufe
+        above: 0
+    actions:
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.hrv21_filter_betriebsstunden
+        data:
+          value: "{{ [states('input_number.hrv21_filter_betriebsstunden') | float(0) + 5 / 60, 100000] | min }}"
+  - id: hrv21_filterzaehler_zuruecksetzen
+    alias: "HRV21 - Filterzaehler zuruecksetzen"
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: input_button.hrv21_filter_zuruecksetzen
+    actions:
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.hrv21_filter_betriebsstunden
+        data:
+          value: 0
+  - id: hrv21_drehzahl_referenz_uebernehmen
+    alias: "HRV21 - Drehzahl-Referenz uebernehmen"
+    description: "Uebernimmt die aktuellen Drehzahlen als Sollwerte, aber nur bei Stufe 1 und gueltigen Werten."
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: input_button.hrv21_drehzahl_referenz
+    conditions:
+      - condition: state
+        entity_id: sensor.hrv21_luftungsstufe
+        state: "1"
+      - condition: template
+        value_template: "{{ states('sensor.hrv21_zuluft_drehzahl') | is_number and states('sensor.hrv21_abluft_drehzahl') | is_number }}"
+    actions:
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.hrv21_zuluft_soll_drehzahl_stufe_1
+        data:
+          value: "{{ states('sensor.hrv21_zuluft_drehzahl') | float(0) | round(0) }}"
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.hrv21_abluft_soll_drehzahl_stufe_1
+        data:
+          value: "{{ states('sensor.hrv21_abluft_drehzahl') | float(0) | round(0) }}"
+
+template:
+  - sensor:
+      # ===== Eingangsschicht: hier die Quell-Entitaeten eintragen (siehe Kopfkommentar) =====
+      - name: "HRV21 Lüftungsstufe"
+        unique_id: hrv21_stufe
+        state_class: measurement
+        icon: mdi:fan
+        availability: "{{ states('sensor.hrv21_hrv_luftungsstufe') | is_number }}"
+        state: "{{ states('sensor.hrv21_hrv_luftungsstufe') | int(0) }}"
+      - name: "HRV21 Zuluft-Soll"
+        unique_id: hrv21_zuluft_soll
+        unit_of_measurement: "°C"
+        device_class: temperature
+        state_class: measurement
+        availability: "{{ states('sensor.hrv21_hrv_zuluft_soll') | is_number }}"
+        state: "{{ states('sensor.hrv21_hrv_zuluft_soll') | float(0) }}"
+      - name: "HRV21 Außenluft (vermutlich)"
+        unique_id: hrv21_aussenluft_vermutlich
+        unit_of_measurement: "°C"
+        device_class: temperature
+        state_class: measurement
+        availability: "{{ states('sensor.hrv21_hrv_zuluft_temperatur_kandidat') | is_number }}"
+        state: "{{ states('sensor.hrv21_hrv_zuluft_temperatur_kandidat') | float(0) }}"
+      - name: "HRV21 Abluft (Kandidat)"
+        unique_id: hrv21_abluft_kandidat
+        unit_of_measurement: "°C"
+        device_class: temperature
+        state_class: measurement
+        availability: "{{ states('sensor.hrv21_hrv_abluft_temperatur_kandidat') | is_number }}"
+        state: "{{ states('sensor.hrv21_hrv_abluft_temperatur_kandidat') | float(0) }}"
+      # Zuluft = 255 - (Rohwert Register AA modulo 256), Kandidat
+      - name: "HRV21 Zuluft (Kandidat)"
+        unique_id: hrv21_zuluft_kandidat
+        unit_of_measurement: "°C"
+        device_class: temperature
+        state_class: measurement
+        availability: "{{ states('sensor.hrv21_hrv_reg_aa_roh') | is_number }}"
+        state: "{{ 255 - ((states('sensor.hrv21_hrv_reg_aa_roh') | int(0)) % 256) }}"
+      - name: "HRV21 Zuluft-Drehzahl"
+        unique_id: hrv21_zuluft_drehzahl
+        unit_of_measurement: "U/min"
+        state_class: measurement
+        icon: mdi:fan
+        availability: "{{ states('sensor.hrv21_hrv_zuluft_drehzahl') | is_number }}"
+        state: "{{ states('sensor.hrv21_hrv_zuluft_drehzahl') | float(0) | round(0) }}"
+      - name: "HRV21 Abluft-Drehzahl"
+        unique_id: hrv21_abluft_drehzahl
+        unit_of_measurement: "U/min"
+        state_class: measurement
+        icon: mdi:fan
+        availability: "{{ states('sensor.hrv21_hrv_abluft_drehzahl') | is_number }}"
+        state: "{{ states('sensor.hrv21_hrv_abluft_drehzahl') | float(0) | round(0) }}"
+      # ===== Luftmenge der aktuellen Stufe; Standardwerte, wenn der Regler 0 steht =====
+      - name: "HRV21 Luftmenge"
+        unique_id: hrv21_luftmenge
+        unit_of_measurement: "m³/h"
+        state_class: measurement
+        icon: mdi:weather-windy
+        availability: "{{ states('sensor.hrv21_luftungsstufe') | int(0) in [1, 2, 3, 4] }}"
+        state: >-
+          {% set s = states('sensor.hrv21_luftungsstufe') | int(0) %}
+          {% set v = states('input_number.hrv21_luftmenge_stufe_' ~ s) | float(0) %}
+          {% set std = {1: 70, 2: 90, 3: 130, 4: 170} %}
+          {{ v if v > 0 else std.get(s, 0) }}
+      - name: "HRV21 Filter verbraucht"
+        unique_id: hrv21_filter_verbraucht
+        unit_of_measurement: "%"
+        state_class: measurement
+        icon: mdi:air-filter
+        state: >-
+          {% set iv = states('input_number.hrv21_filterintervall_h') | float(0) %}
+          {% set iv = iv if iv > 0 else 3000 %}
+          {{ [states('input_number.hrv21_filter_betriebsstunden') | float(0) / iv * 100, 100] | min | round(1) }}
+      # Abweichung der Drehzahl von der Referenz nach dem Filterwechsel, nur bei Stufe 1
+      - name: "HRV21 Zuluft-Drehzahl Abweichung"
+        unique_id: hrv21_zuluft_drehzahl_abweichung
+        unit_of_measurement: "%"
+        icon: mdi:fan-alert
+        availability: >-
+          {{ states('sensor.hrv21_luftungsstufe') == '1'
+             and states('sensor.hrv21_zuluft_drehzahl') | is_number
+             and states('input_number.hrv21_zuluft_soll_drehzahl_stufe_1') | float(0) > 0 }}
+        state: >-
+          {% set ref = states('input_number.hrv21_zuluft_soll_drehzahl_stufe_1') | float(1) %}
+          {{ ((states('sensor.hrv21_zuluft_drehzahl') | float(0) - ref) / ref * 100) | round(1) }}
+      - name: "HRV21 Abluft-Drehzahl Abweichung"
+        unique_id: hrv21_abluft_drehzahl_abweichung
+        unit_of_measurement: "%"
+        icon: mdi:fan-alert
+        availability: >-
+          {{ states('sensor.hrv21_luftungsstufe') == '1'
+             and states('sensor.hrv21_abluft_drehzahl') | is_number
+             and states('input_number.hrv21_abluft_soll_drehzahl_stufe_1') | float(0) > 0 }}
+        state: >-
+          {% set ref = states('input_number.hrv21_abluft_soll_drehzahl_stufe_1') | float(1) %}
+          {{ ((states('sensor.hrv21_abluft_drehzahl') | float(0) - ref) / ref * 100) | round(1) }}
+  - binary_sensor:
+      - name: "HRV21 Filter wechseln (Zähler)"
+        unique_id: hrv21_filter_zaehler
+        device_class: problem
+        icon: mdi:air-filter
+        state: "{{ states('sensor.hrv21_filter_verbraucht') | float(0) >= 100 }}"
+      # Warnung ab Schwelle (Startwert 15 %), nur wenn mindestens eine Abweichung gueltig ist
+      - name: "HRV21 Filter verschmutzt (Drehzahl)"
+        unique_id: hrv21_filter_drehzahl
+        device_class: problem
+        icon: mdi:air-filter
+        availability: >-
+          {{ states('sensor.hrv21_zuluft_drehzahl_abweichung') | is_number
+             or states('sensor.hrv21_abluft_drehzahl_abweichung') | is_number }}
+        state: >-
+          {% set t0 = states('input_number.hrv21_drehzahl_warnschwelle') | float(0) %}
+          {% set t = t0 if t0 > 0 else 15 %}
+          {{ states('sensor.hrv21_zuluft_drehzahl_abweichung') | float(-100) >= t
+             or states('sensor.hrv21_abluft_drehzahl_abweichung') | float(-100) >= t }}
