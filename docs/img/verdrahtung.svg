@@ -33,5 +33,5 @@
 <text x="460" y="265" font-size="14" fill="#1f2937" text-anchor="middle" font-weight="400">1 kΩ</text>
 <rect x="425" y="309" width="70" height="22" rx="3" fill="#fff" stroke="#15803d" stroke-width="2"/>
 <text x="460" y="325" font-size="14" fill="#1f2937" text-anchor="middle" font-weight="400">1 kΩ</text>
-<text x="460" y="400" font-size="15" fill="#dc2626" text-anchor="middle" font-weight="600">Nur mitlesen. Die 12 V gehen ausschließlich an den Step-down-Wandler, nie an einen GPIO und nicht an 5V/VIN.</text>
+<text x="460" y="400" font-size="15" fill="#dc2626" text-anchor="middle" font-weight="600">Nur mitlesen. 12 V nie an einen GPIO und nie direkt an den 5V/VIN-Pin.</text>
 </svg>

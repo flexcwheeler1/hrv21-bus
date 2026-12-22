@@ -66,7 +66,14 @@ Siehe [../esphome/README.md](../esphome/README.md).
 
 **Nie 12 V direkt an den ESP oder an den VIN-/5V-Pin eines DevKits anlegen.** Auf vielen DevKits sitzt dort ein Linearregler (AMS1117), der die Differenz verheizt: (12 − 3,3) V · ca. 0,1 A sind im Mittel **rund 0,9 W**, in WLAN-Spitzen kurz mehrere Watt. Für das kleine Bauteil ist das im Dauerbetrieb sehr heiß. Andere Platinen haben Regler oder Kondensatoren, die 12 V gar nicht vertragen. Dass es zunächst läuft, sagt deshalb wenig über den Dauerbetrieb.
 
-Aufbau:
+**Ausnahme: Platinen mit Hohlsteckerbuchse und eigenem Spannungsregler.** Ist die Buchse laut Hersteller für 12 V ausgelegt (z. B. „bis 16 V“), dürfen die 12 V dort hinein, ein zusätzlicher Step-down entfällt. So läuft es an einer HRV21 (bisher kurz erprobt).
+
+- Polung der Buchse prüfen, meist Plus innen.
+- Sicherung in der 12-V-Leitung trotzdem vorsehen.
+- Nach etwa 30 Minuten Betrieb die Temperatur des Reglers prüfen. Die Angabe „bis 16 V“ sagt nichts über die Erwärmung: Ein Schaltregler (mit Spule daneben) bleibt kühl, ein Linearregler kann bei 12 V sehr heiß werden.
+- Die Ausnahme gilt nur für die Buchse, **nicht** für den 5V/VIN-Pin derselben Platine.
+
+Aufbau für DevKits ohne eine solche Buchse:
 
 ![Schaltplan: 12 V über Sicherung und Step-down auf 5 V, D0 und D1 über je 1 kΩ an GPIO 18 und 19](img/verdrahtung.svg)
 
