@@ -15,7 +15,7 @@ ohne sigrok oder numpy. Nur Python 3.8+.
   hrv_decode.py bits D [--addr 0xB7] [--stable 1]   zeitliche Aenderungen einzelner Datenbits
   hrv_decode.py cycle D...                   Polling-Zyklus: fehlende/zusaetzliche Adressen je Durchlauf
   hrv_decode.py d0 D... [--from 21] [--all]  D0-Pulsbreiten je Run (Standard: 2. Frame-Haelfte)
-  hrv_decode.py values D [--from T --to T]   dekodierte Werte (Sollwert, Stufe, Drehzahlen, Temperatur-Kandidaten, Luftmenge roh)
+  hrv_decode.py values D [--from T --to T]   dekodierte Werte (Sollwert, Stufe, Drehzahlen, Temperatur-Kandidaten, Heizleistung-Kandidat roh)
   hrv_decode.py steps S.jsonl [--ref ruhe]   Sitzung von hrv_session.py: je Schritt geaenderte Adressen/Bits
   (analyze/compare/bits/cycle lesen auch .jsonl-Sitzungen; check/d0 brauchen D0-Daten und ueberspringen sie)
 

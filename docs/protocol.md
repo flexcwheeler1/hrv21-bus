@@ -184,6 +184,16 @@ Quelle: Installations- und Wartungsanleitung Logavent HRV21 V2/31/41, 6 720 649 
 - **Filtermeldung:** Sie beruht auf der **Drehzahl** der Gebläse. P14 (Filterabgleich) nimmt die Sollwerte für die Stufen 1 bis 3 auf (S. 34). Für eine eigene Überwachung sind deshalb die Drehzahlen `0xB0`/`0xB2` und `0xB4`/`0xB6` bei fester Stufe geeignet.
 - **Sollwert (`0xB7`):** Aktiv erwärmt wird die Zuluft nur mit einem Nachheizregister (S. 31).
 
+### Sitzung vom 2026-12-22 (heizleistung, z2, start, auto, manuell, aus, an)
+
+`captures/session_20261222_2048.jsonl` (T480, abends), 5658 Frames, 480 s.
+
+- **Aus** (391–436 s): `0xBD`, `0xB0`, `0xB4` werden `111111111`, Drehzahlen laufen auf 0 und beim Einschalten wieder hoch, `0xA0/A2`-Wert 0. Die ESPHome-Komponente meldet Stufe 0 (nur 1 Sitzung).
+- **Auto** (ca. 283–340 s): `0xB9` zeigt die Stufe-2-Muster, `0xBD` passt nicht zur Formel (`val − 136` = 34). **Hypothese:** 34 = 32 + 2, also ein Auto-Bit plus Stufe 2, ungeprüft. Drehzahlen wie in `stufe_b` (ca. 2020–2040 / 1660), `0xB7` zeigt 18,0 °C statt 19 (Display nicht notiert, Deutung offen).
+- **Z2:** Eingabe `10 18 --`: Bus `0xA6` = 10, `0xAC` = 18 (zur Zuordnung von `0xA6` siehe oben: vermutlich Außenluft, „Frischluft“ ist die erste Zeile von Z2).
+- **`0xBC`** ist nur von 28 bis 285 s im Zyklus, danach nicht mehr, auch nicht bei Manuell, Aus oder An. In der Sitzung vom 21.12. war sie dagegen von 404 s bis zum Ende durchgehend da, auch in der Fachmannebene. Es ändert sich weder bei der PIN-Eingabe noch bei den Temperaturseiten etwas an `0xBC`. Auslöser offen.
+
+
 ## Hypothesen (mittlere Konfidenz, nicht gesichert)
 
 - **D0-Bit = Richtungs-Flag:** gerade Adresse = Wert vom Gerät, ungerade = Vorgabe vom Bedienteil. Dafür spricht, dass `0xB7` (Sollwert) und `0xBD`/`0xB9` (Stufe) ungerade sind. Ob das für alle ungeraden Adressen gilt, ist nicht geprüft. Dazu passt ein Tri-State-Puffer (HEF40098) im Bedienteil. Das ist eine Deutung, kein Beleg; ein Gegenbeispiel wurde nicht gesucht.

@@ -412,6 +412,10 @@ void Hrv21Bus::handle_frame_(uint8_t addr, uint16_t data) {  // data = 9 Datenbi
       if (addr == 0xBD) {  // Stufe = val(BD) - 136
         stage = (int) val_(data) - 136;
         found = stage >= 1 && stage <= 4;
+        if (data == 0x1FF) {  // alle Datenbits 1 (val = 0): Anlage aus (1 Sitzung), Stufe 0
+          stage = 0;
+          found = true;
+        }
       } else {
         for (int i = 0; i < 4; i++) {
           if (STAGE_B9[i] == data) {

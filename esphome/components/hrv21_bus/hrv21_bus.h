@@ -20,7 +20,7 @@ class Hrv21Bus : public Component {
   void add_raw_sensor(uint8_t addr, sensor::Sensor *s) { this->raw_.push_back({addr, s, -1.0f}); }
   void set_exhaust_rpm_sensor(sensor::Sensor *s) { this->add_pair_(0xB4, 0xB6, s, 30000); }   // hi, lo
   void set_supply_rpm_sensor(sensor::Sensor *s) { this->add_pair_(0xB0, 0xB2, s, 30000); }
-  void set_airflow_raw_sensor(sensor::Sensor *s) { this->add_pair_(0xA0, 0xA2, s, 0); }       // roh, Faktor offen
+  void set_airflow_raw_sensor(sensor::Sensor *s) { this->add_pair_(0xA0, 0xA2, s, 0); }       // Kandidat: eingesparte Heizleistung (W), roh
   void set_supply_temp_sensor(sensor::Sensor *s) { this->supply_temp_ = s; }                  // 0xA6, Kandidat
   void set_exhaust_temp_sensor(sensor::Sensor *s) { this->exhaust_temp_ = s; }                // 0xAC, Kandidat
   void set_log_frames(bool v) { this->log_frames_ = v; }
