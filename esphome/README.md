@@ -2,7 +2,7 @@
 
 Liest den Bedienteil-Bus der Buderus Logavent HRV21 mit einem ESP32 mit und liefert Werte für Home Assistant.
 
-**Status: experimentell.** Die Komponente **kompiliert** (ESPHome 2026.12, ESP32, ESP-IDF), und läuft seit 2026-12-22 an einer HRV21 (Stufe, Sollwert, Drehzahlen plausibel). Die Entprellung und die erweiterte Diagnose sind bisher nur mit Mitschnitten am Rechner getestet (`tests/test_cpp_component.py`). Das Dekodieren ist eine Übersetzung des Python-Decoders in `tools/hrv_decode.py`, der an echten Mitschnitten geprüft wurde. Rückmeldungen und Logs sind willkommen.
+**Status: experimentell.** Die Komponente **kompiliert** (ESPHome 2026.12, ESP32, ESP-IDF), und läuft seit 2026-12-22 an einer HRV21 (Stufe, Sollwert, Drehzahlen plausibel). Die Frame-Erkennung für kurze Pausen ist am Gerät bestätigt (rund 26 Frames je Zyklus, `invalid=0`). Das Dekodieren ist eine Übersetzung des Python-Decoders in `tools/hrv_decode.py`, der an echten Mitschnitten geprüft wurde. Rückmeldungen und Logs sind willkommen.
 
 ## Was sie liefert
 
