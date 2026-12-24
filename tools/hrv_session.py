@@ -2,6 +2,7 @@
 """Gefuehrte Aufzeichnung vom ESP (hrv21_bus, log_frames: true) fuer die Registerzuordnung.
 
   python3 -I tools/hrv_session.py [--host hrv21.local] [--name NAME] [--hold 15]
+  python3 -I tools/hrv_session.py --plan filter-vorher             # dann Filter wechseln, dann --plan filter-nachher
   python3 -I tools/hrv_session.py --replay captures/stufe_a.sr     # Test ohne ESP
 
 Der ESP-API-Schluessel (api: encryption: key: in der ESPHome-YAML) wird aus der Umgebungsvariablen
@@ -67,13 +68,54 @@ STEPS = [
 ]
 
 
+# Ablaeufe rund um den Filterwechsel (--plan). Beim Trennen vom Netz geht auch der ESP aus, daher zwei Sitzungen.
+# Haltezeit-Faktor * 15 s: 8 = 2 min, 16 = 4 min, 80 = 20 min. Die Filtermeldung kommt ca. 2 min nach der letzten Aenderung.
+_WARN = 'Steht "Abluftfilter wechseln" im Display? (j/n)'
+_ST2 = ('stufe2', 'Lueftertaste EINMAL druecken (Stufe 2).', None, 8.0, False, False)
+_ST3 = ('stufe3', 'Lueftertaste EINMAL druecken (Stufe 3).', None, 8.0, False, False)
+_ST1 = ('stufe1', 'Lueftertaste ZWEIMAL druecken (4, dann Stufe 1).', None, 4.0, False, False)
+PLANS = {
+    'filter-vorher': [
+        ('ruhe', 'ALTE Filter. Manuell, Stufe 1, seit mindestens 2 Minuten unveraendert. NICHTS druecken.', _WARN, 8.0, False, False),
+        _ST2, _ST3, _ST1,
+        ('aus', 'Taste "ein/aus": Anlage AUS (Netz NICHT trennen, sonst ist der ESP weg). Aufzeichnung laeuft 20 Minuten: '
+                'in dieser Zeit nur den Kegelfilter im Abluftventil wechseln (Ventil wieder in dieselbe Position).',
+         'Kegelfilter gewechselt? (j/n)', 80.0, False, True),
+        ('kegel_neu', 'Anlage wieder EIN, Manuell, Stufe 1. 4 Minuten nichts druecken.', _WARN, 16.0, False, True),
+    ],
+    'filter-nachher': [
+        ('ruhe', 'NEUE Geraetefilter, Deckel verschraubt, Anlage EIN, Manuell, Stufe 1. 4 Minuten nichts druecken.', _WARN, 16.0, False, False),
+        _ST2, _ST3, _ST1,
+        ('z1', 'Fachmannebene wie gewohnt (P7, PIN), mit "+" bis Z1 (Drehzahlen Abluft/Zuluft). KEIN "menu" auf den Seiten.',
+         'Zahlen Z1', 1.0, False, True),
+    ],
+    'filterabgleich': [
+        ('ruhe', 'NUR mit sauberen Filtern und geschlossenem Deckel. Manuell, Stufe 1. NICHTS druecken.', _WARN, 4.0, False, False),
+        ('p14_ls1', 'P7, PIN, mit "+" bis P14. Dort "menu" EINMAL: Abgleich Stufe 1 laeuft (1 bis 2 min).', 'Anzeige am Ende', 9.0, False, False),
+        ('p14_ls2', '"menu" EINMAL: Abgleich Stufe 2 laeuft.', 'Anzeige am Ende', 9.0, False, False),
+        ('p14_ls3', '"menu" EINMAL: Abgleich Stufe 3 laeuft.', 'Anzeige am Ende', 9.0, False, False),
+        ('stufe1', '"menu" zum Abschliessen, zurueck zur Startseite, Manuell, Stufe 1.', None, 8.0, False, False),
+        _ST2, _ST3,
+        ('stufe1_ende', _ST1[1], _WARN, 16.0, False, False),
+    ],
+}
+PLAN_END = {
+    'filter-vorher': 'Jetzt: Anlage am Bedienteil AUS, dann vom NETZ TRENNEN, Geraet oeffnen (6 Schrauben, von Hand), Filter wechseln, '
+                     'Deckel zu, Netz an, einschalten, Stufe 1. Danach: --plan filter-nachher',
+    'filter-nachher': 'Bleibt 0xBC auf "nein" und faellt die Abluftdrehzahl, war es der Filter. Der Abgleich P14 ist laut Anleitung nur '
+                      'noetig, wenn die Meldung mit sauberen Filtern bleibt oder eine andere Filterklasse eingesetzt wurde.',
+    'filterabgleich': 'A9:AB und AD:AF zeigen vermutlich die neuen Bezugsdrehzahlen.',
+}
+
+
 class Session:
-    def __init__(self, path, host):
+    def __init__(self, path, host, plan=None):
         self.f = open(path, 'w', buffering=1)
         self.t0 = time.monotonic()
         self.frames = []        # (t, adresse, d9)
         self.nlog = 0
-        self.put({'k': 'meta', 'host': host, 'start': time.strftime('%Y-%m-%d %H:%M:%S'), 'tool': 'hrv_session.py'})
+        self.put({'k': 'meta', 'host': host, 'start': time.strftime('%Y-%m-%d %H:%M:%S'), 'tool': 'hrv_session.py',
+                  **({'plan': plan} if plan else {})})
 
     def now(self):
         return time.monotonic() - self.t0
@@ -161,6 +203,13 @@ def show_changes(ses, ref_step, step, settle):
         print('   ... und %d weitere' % (len(d) - 8))
 
 
+def previous(out, path, plan):
+    """Juengste fertige Sitzung eines Ablaufs (Dateiname enthaelt den Plan), ohne die aktuelle."""
+    c = sorted(f for f in os.listdir(out) if f.startswith('session_') and f.endswith('_%s.jsonl' % plan))
+    c = [os.path.join(out, f) for f in c if os.path.join(out, f) != path]
+    return c[-1] if c else None
+
+
 async def guided(ses, hold, settle, stop):
     done, ref_step = [], None
     total = len(STEPS)
@@ -210,7 +259,8 @@ async def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--host', default='hrv21.local')
     ap.add_argument('--port', type=int, default=6053)
-    ap.add_argument('--name', default=time.strftime('%Y%m%d_%H%M'))
+    ap.add_argument('--name', help='Standard: Datum_Uhrzeit, bei --plan mit angehaengtem Plannamen')
+    ap.add_argument('--plan', choices=sorted(PLANS), help='fertiger Ablauf rund um den Filterwechsel')
     ap.add_argument('--hold', type=float, default=15.0, help='Sekunden Aufzeichnung je Schritt (Standard 15)')
     ap.add_argument('--settle', type=float, default=3.0, help='Sekunden nach Schrittbeginn fuer die Vorschau ignorieren')
     ap.add_argument('--out', default=os.environ.get('HRV_OUT', 'captures'))
@@ -218,9 +268,14 @@ async def main():
     ap.add_argument('--replay', help='.sr-Mitschnitt statt ESP abspielen (Test)')
     ap.add_argument('--speed', type=float, default=1.0, help='Abspielgeschwindigkeit fuer --replay')
     o = ap.parse_args()
+    if o.plan and o.only:
+        ap.error('--plan und --only nicht zusammen verwenden')
+    o.name = o.name or time.strftime('%Y%m%d_%H%M') + ('_' + o.plan if o.plan else '')
+    if o.plan:
+        STEPS[:] = PLANS[o.plan]
     os.makedirs(o.out, exist_ok=True)
     path = os.path.join(o.out, 'session_%s.jsonl' % o.name)
-    ses = Session(path, o.host if not o.replay else 'replay')
+    ses = Session(path, o.host if not o.replay else 'replay', o.plan)
     client = task = None
     if o.replay:
         task = await source_replay(ses, o.replay, o.speed)
@@ -250,7 +305,14 @@ async def main():
             await client.disconnect()
         ses.f.close()
     print('\nFertig: %d Schritte, %d Frames -> %s' % (len(done), len(ses.frames), path))
-    print('Auswertung: python3 -I tools/hrv_decode.py steps %s' % path)
+    if o.plan:
+        before = None if o.plan == 'filter-vorher' else previous(o.out, path, 'filter-vorher' if o.plan == 'filter-nachher' else 'filter-nachher')
+        hd.cmd_rpm(([before] if before else []) + [path])
+        if o.plan != 'filter-vorher' and not before:
+            print('Keine fruehere Sitzung zum Vergleichen gefunden.')
+        print('\n' + PLAN_END[o.plan])
+    else:
+        print('Auswertung: python3 -I tools/hrv_decode.py steps %s' % path)
 
 
 if __name__ == '__main__':

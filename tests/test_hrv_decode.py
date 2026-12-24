@@ -109,6 +109,24 @@ class SessionTools(unittest.TestCase):
             self.assertEqual(h.check_stats([p])['tot'], 0)
 
 
+class FilterPlans(unittest.TestCase):
+    def test_rpm_summary_and_comparison(self):
+        rows = {r['name']: r for r in h.rpm_rows(h.load_session(SESSION2), tail=20)}
+        self.assertEqual((rows['auto']['stage'], rows['aus']['stage'], rows['aus']['ab']), (2, 0, 0))
+        self.assertEqual((rows['manuell']['ref_a'], rows['manuell']['ref_b']), (1361, 1453))
+        self.assertTrue(rows['ruhe']['bc'])
+        self.assertFalse(rows['manuell']['bc'])
+        self.assertIn('Abluft +0 (+0 %)', run(h.cmd_rpm, [SESSION2, SESSION2]))
+
+    def test_plans_are_complete(self):
+        import hrv_session as hs
+        self.assertEqual(set(hs.PLANS), set(hs.PLAN_END))
+        for steps in hs.PLANS.values():
+            self.assertEqual(steps[0][0], 'ruhe')
+            self.assertEqual(len({s[0] for s in steps}), len(steps))
+            self.assertTrue(all(len(s) == 6 for s in steps))
+
+
 SESSION = os.path.join(CAP, 'session_20261221_2150.jsonl')
 SESSION2 = os.path.join(CAP, 'session_20261222_2048.jsonl')
 

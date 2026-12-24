@@ -31,3 +31,17 @@ Reihenfolge ist Absicht. Neue Mitschnitte unter `captures/` ablegen (kurz, 5 s p
 
 - **Erst nach a).** Bedienteil kurz abziehen und beobachten, welche **ungeraden** Adressen verschwinden (falls ein Mitschnitt/Log läuft).
 - **Risiko unbekannt:** Das Gerät könnte eine Störmeldung auslösen oder in einen Notbetrieb gehen. Nur im spannungsfreien Zustand umstecken und nur, wenn die Anleitung nichts dagegen sagt. Bei Zweifel weglassen.
+
+## Filterwechsel (geführt)
+
+Beim Trennen vom Netz geht auch ein ESP aus, der an den 12 V der Anlage hängt. Deshalb zwei Sitzungen:
+
+```
+.venv/bin/python -I tools/hrv_session.py --plan filter-vorher    # alte Filter, ca. 35 min (davon 20 min „aus“, überspringbar)
+# Anlage aus, vom Netz trennen, Gerätefilter wechseln, wieder einschalten
+.venv/bin/python -I tools/hrv_session.py --plan filter-nachher   # neue Filter, ca. 10 min, vergleicht automatisch
+```
+
+Geklärt werden sollen: Drehzahlen vorher/nachher je Stufe, Anteil des Kegelfilters im Abluftventil, `0xBC` als Filtermeldung und (über die 20 Minuten „aus“) ob `0xA8`/`0xAA` ein echter Fühler ist.
+
+Der Filterabgleich P14 ist laut Anleitung nur nötig, wenn die Meldung mit sauberen Filtern bleibt (S. 35) oder eine andere Filterklasse eingesetzt wurde (S. 40). Er überschreibt die gespeicherten Bezugswerte. Ablauf dafür: `--plan filterabgleich`, nur mit sauberen Filtern und geschlossenem Deckel. Vergleich von Hand: `hrv_decode.py rpm A.jsonl B.jsonl`.
