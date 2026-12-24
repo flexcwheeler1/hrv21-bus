@@ -17,11 +17,12 @@ ohne sigrok oder numpy. Nur Python 3.8+.
   hrv_decode.py d0 D... [--from 21] [--all]  D0-Pulsbreiten je Run (Standard: 2. Frame-Haelfte)
   hrv_decode.py values D [--from T --to T]   dekodierte Werte (Sollwert, Stufe, Drehzahlen, Temperatur-Kandidaten, Heizleistung-Kandidat roh)
   hrv_decode.py steps S.jsonl [--ref ruhe]   Sitzung von hrv_session.py: je Schritt geaenderte Adressen/Bits
+  hrv_decode.py rpm A.jsonl [B.jsonl]        Drehzahlen je Schritt, B verglichen mit A (Filterwechsel)
   (analyze/compare/bits/cycle lesen auch .jsonl-Sitzungen; check/d0 brauchen D0-Daten und ueberspringen sie)
 
 Protokoll siehe ../PROTOKOLL.md. Bitzeit-Einheit U = 0,7075 ms.
 """
-import argparse, re, sys, zipfile
+import argparse, os, re, sys, zipfile
 from collections import Counter, defaultdict
 
 UNIT_S = 0.0007075          # 1 Einheit in Sekunden (1413 Hz)
@@ -187,8 +188,11 @@ def val(d9):
 
 
 def stage_from_bd(d9):
-    st = val(d9) - 136
-    return st if 1 <= st <= 4 else None
+    """0 = aus, 1..4 = Stufe (Bit 5 = Automatik wird ignoriert), None = Lesefehler."""
+    v = val(d9)
+    if v == 0:
+        return 0
+    return v & 7 if (v & 0xD8) == 0x88 and 1 <= (v & 7) <= 4 else None
 
 
 def setpoint_from_b7(d9):
@@ -231,6 +235,45 @@ def decode_values(frames):
         'airflow_raw': pair_series(frames, 0xA0, 0xA2),
     }
     return {k: [(t, v) for t, v in x if v is not None] for k, x in res.items()}
+
+
+def rpm_rows(ses, tail=45.0):
+    """Je Schritt: Mediane der letzten `tail` Sekunden (Geblaese brauchen nach einem Stufenwechsel ca. 40 s)."""
+    from statistics import median
+    good = [f for f in ses['frames'] if f[2][0] == '1']
+    rows = []
+    for st in ses['steps']:
+        if st.get('skipped'):
+            continue
+        fr = [f for f in good if max(st['t0'], st['t1'] - tail) <= f[0] < st['t1']]
+        med = lambda x: round(median(v for _, v in x)) if x else None
+        v = decode_values(fr)
+        rows.append({'name': st['name'], 'typed': st.get('typed', ''), 'stage': med(v['stage']),
+                     'ab': med([x for x in v['exhaust_rpm'] if x[1] <= 5000]),
+                     'zu': med([x for x in v['supply_rpm'] if x[1] <= 5000]),
+                     'ref_a': med(pair_series(fr, 0xA9, 0xAB)), 'ref_b': med(pair_series(fr, 0xAD, 0xAF)),
+                     'bc': any(a == 0xBC for _, a, _ in fr), 'zu_t': med([(t, val(d)) for t, a, d in fr if a == 0xAA]),
+                     'au_t': med(v['supply_temp_A6'])})
+    return rows
+
+
+def cmd_rpm(argv):
+    """rpm DATEI [DATEI ...]: Drehzahlen, Bezugswerte und Filtermeldung je Schritt; erste Datei = Vergleichsbasis."""
+    base, s = {}, lambda x: '-' if x is None else str(x)
+    for i, p in enumerate(argv):
+        print('\n' + os.path.basename(p))
+        print('%-16s %5s %7s %7s %7s %7s %6s  %s' % ('Schritt', 'Stufe', 'Abluft', 'Zuluft', 'A9:AB', 'AD:AF', '0xBC', 'gegenueber erster Messung dieser Stufe'))
+        for r in rpm_rows(load_session(p)):
+            diff = ''
+            ok = r['stage'] and r['ab'] and r['zu']
+            if ok and i == 0 and r['stage'] not in base:
+                base[r['stage']] = r      # erster Schritt je Stufe ist die Vergleichsbasis
+            elif ok and r['stage'] in base:
+                b = base[r['stage']]
+                diff = 'Abluft %+d (%+.0f %%), Zuluft %+d (%+.0f %%)' % (
+                    r['ab'] - b['ab'], 100 * (r['ab'] / b['ab'] - 1), r['zu'] - b['zu'], 100 * (r['zu'] / b['zu'] - 1))
+            print('%-16s %5s %7s %7s %7s %7s %6s  %s' % (r['name'], s(r['stage']), s(r['ab']), s(r['zu']), s(r['ref_a']),
+                                                        s(r['ref_b']), 'ja' if r['bc'] else 'nein', diff))
 
 
 def cmd_values(argv):
@@ -554,4 +597,5 @@ if __name__ == '__main__':
     elif c == 'd0': cmd_d0(sys.argv[2:])
     elif c == 'steps': cmd_steps(sys.argv[2:])
     elif c == 'values': cmd_values(sys.argv[2:])
+    elif c == 'rpm': cmd_rpm(sys.argv[2:])
     else: print(__doc__); sys.exit(1)
