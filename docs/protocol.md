@@ -126,14 +126,14 @@ Nachgerechnet an `captures/` und der Sitzung `session_20261221_2150.jsonl` (Prü
 |---|---|---|---|---|
 | Lüftungsstufe 1–4 | `0xBD` | `val & 7`, 0 = aus, Wert 32 = Automatik | `stufe_a..d`, zwei Sitzungen | Stufe gesichert, Aus und Auto je 1 Sitzung |
 | Zuluft-Sollwert | `0xB7` | `10 + val/10` °C | 7 Punkte, Sitzung (19 → 20 → 19) | gesichert |
-| Abluft-Drehzahl | `0xB4` (hi), `0xB6` (lo) | `val(B4)·256 + val(B6)` | Display 1945, Bus 1935–1955 (B6 fehlt im kurzen Zyklus, davor gehalten); Stufen 1–4: ca. 1830 / 2050 / 2430 / 2770 | **1 Punkt**, plausibel |
-| Zuluft-Drehzahl | `0xB0` (hi), `0xB2` (lo) | `val(B0)·256 + val(B2)` | Display 1580, Bus 1577–1592; Stufen 1–4: ca. 1570 / 1670 / 1995 / 2340 | **1 Punkt**, plausibel |
+| Abluft-Drehzahl | `0xB4` (hi), `0xB6` (lo) | `val(B4)·256 + val(B6)` | Display 1945, Bus 1935–1955 (B6 fehlt im kurzen Zyklus, davor gehalten); Stufen 1–4: ca. 1830 / 2050 / 2430 / 2770; Display 1665, Bus 1668 (24.12.) | gesichert, 2 Punkte |
+| Zuluft-Drehzahl | `0xB0` (hi), `0xB2` (lo) | `val(B0)·256 + val(B2)` | Display 1580, Bus 1577–1592; Stufen 1–4: ca. 1570 / 1670 / 1995 / 2340; Display 1145, Bus 1155 (24.12.) | gesichert, 2 Punkte |
 | Außenlufttemperatur („Frischluft“) | `0xA6` | `val` in °C | Display Z2 am 22.12.: Frischluft 10, Bus 10 | hohe Konfidenz |
 | Ablufttemperatur (Kandidat) | `0xAC` | `val` in °C | Display Z2: 18, Bus 18 (21.12.). Standardanzeige 18,3 am 20.12., Bus 18; laut Anleitung S. 27 zeigt sie dort die Ablufttemperatur | 2 Ablesungen, aber beide bei 18 |
 | Eingesparte Heizleistung (vom Gerät geschätzt) | `0xA0` (hi), `0xA2` (lo) | `val(A0)·256 + val(A2)` in W | proportional zu Luftmenge **und** Temperaturhub, siehe unten; früher als „Luftmengen-Vorgabe“ geführt | gesichert: Display 159, Bus 159 (22.12.) |
-| Zulufttemperatur (Kandidat) | `0xA8` und `0xAA` | `val` in °C | eher gemessen als berechnet, siehe unten; Display Z2 zeigt für Zuluft `--` | mittlere Konfidenz |
+| Zulufttemperatur (Kandidat) | `0xA8` und `0xAA` | `val` in °C | eher gemessen als berechnet, siehe unten; driftet bei 20 min „aus“ (24.12.); Display Z2 zeigt für Zuluft `--` | mittlere bis hohe Konfidenz |
 | Ablufttemperatur mit Zehnteln | `0xBA` | `4,7 + val/10` °C | ändert sich zeitgleich mit der Heizleistung, passt zu `0xAC` | Größe: hohe Konfidenz; Versatz 4,7: mittlere Konfidenz, **1 Displaypunkt** |
-| Meldung „Abluftfilter wechseln“ (Kandidat) | `0xBC` | im Zyklus vorhanden | siehe Sitzung vom 2026-12-22 | hohe Konfidenz, Filterwechsel als Gegenprobe fehlt |
+| Meldung „Abluftfilter wechseln“ (Kandidat) | `0xBC` | im Zyklus vorhanden | siehe Sitzungen vom 2026-12-22 und 2026-12-24 | hohe Konfidenz, Gegenprobe Filterwechsel vorhanden |
 
 **Plausibilität am 2026-12-22, ca. 09:25 (ohne Ablesung am Display):** `0xAC` = 16 bei Raumtemperaturen von 16,5–18 °C nach der Nachtabsenkung (Vorabend: 18). `0xA6` = 8 bei ca. 5–6 °C außen. Das stützt beide Zuordnungen, ersetzt aber keinen zweiten Displaypunkt.
 
@@ -210,7 +210,7 @@ Geprüfte These: `0xAA` sei nur das Modell des Geräts, `Zuluft = Abluft − (1/
 
 Ein genauer Punkt vom 22.12., 17:20 Uhr: `0xAA` kippt 17/18, `0xA6` kippt 10/11, Abluft 18,2 °C. Daraus folgt (17,5 − 10,5) / (18,2 − 10,5) = **91 %** für die Zuluftseite, das Gerät selbst rechnet dort mit 85–88 %. Das gilt nur, wenn `0xAA` gemessen ist, und enthält die Abwärme des Gebläses. Fühlerfehler sind nicht berücksichtigt.
 
-Test: Anlage 20 Minuten ausschalten. Ein echter Fühler driftet dann unabhängig von `0xA6` und `0xBA`.
+Test: Anlage 20 Minuten ausschalten. Ein echter Fühler driftet dann unabhängig von `0xA6` und `0xBA`. *(Durchgeführt am 2026-12-24: `0xA8`/`0xAA` driften 17 → 16, siehe Sitzungen vom 2026-12-24.)*
 
 ### `0xA9`/`0xAB` und `0xAD`/`0xAF`: vermutlich Bezugsdrehzahlen des Filterabgleichs
 
@@ -223,7 +223,27 @@ Als 16-Bit-Paare (`val(hi)·256 + val(lo)`) gelesen, hängen die Werte nur von d
 | 3 | 1861 | 1779 | 2430 | 1995 |
 | 4 | 1861 | 1779 | 2770 | 2340 |
 
-Der Filterabgleich P14 nimmt die Drehzahlen nur für LS1 bis LS3 auf, für LS4 gibt es keinen (Anleitung S. 34). Dazu passt, dass Stufe 4 die Werte von Stufe 3 zeigt. **Hypothese (mittlere bis hohe Konfidenz):** gespeicherte Bezugsdrehzahlen der beiden Gebläse. Offen: welches Paar zu welchem Gebläse gehört, und ab welcher Abweichung das Gerät meldet. Test: Werte nach einem neuen Filterabgleich vergleichen.
+Der Filterabgleich P14 nimmt die Drehzahlen nur für LS1 bis LS3 auf, für LS4 gibt es keinen (Anleitung S. 34). Dazu passt, dass Stufe 4 die Werte von Stufe 3 zeigt. **Hypothese (mittlere bis hohe Konfidenz):** gespeicherte Bezugsdrehzahlen der beiden Gebläse. ~~Offen: welches Paar zu welchem Gebläse gehört~~ (vermutlich `A9:AB` = Zuluft, `AD:AF` = Abluft, siehe Sitzungen vom 2026-12-24). Offen: ab welcher Abweichung das Gerät meldet. Test: Werte nach einem vollständigen Filterabgleich vergleichen.
+
+### Sitzungen vom 2026-12-24: Filterwechsel und abgebrochener Filterabgleich
+
+Mitschnitte: `captures/session_20261224_1404_filter-vorher.jsonl` (alte Gerätefilter, ca. 35 min), `captures/session_20261224_1454_filter-nachher.jsonl` (neue Gerätefilter, ca. 13 min), `captures/session_stoerung67.jsonl` (nach abgebrochenem P14, nur 33 s). Beide Filterläufe ohne Lücken über 3 s. Auswertung: `hrv_decode.py rpm A.jsonl B.jsonl`.
+
+**Drehzahlen vor und nach dem Wechsel der Gerätefilter (Fakt):**
+
+| Stufe | Abluft vorher → nachher | Zuluft vorher → nachher |
+|---|---|---|
+| 1 | 1893 → 1668 (−12 %) | 1560 → 1148 (−26 %) |
+| 2 | 1987 → 1760 (−11 %) | 1650 → 1262 (−24 %) |
+| 3 | 2529 → 2289 (−9 %) | 2000 → 1561 (−22 %) |
+
+- **Zweiter Displaypunkt für die Drehzahlen (Fakt):** Z1 zeigte `1665 1145` (Abluft, Zuluft), der Bus 1668 (`0xB4`/`0xB6`) und 1155 (`0xB0`/`0xB2`). Damit sind Formel und Zuordnung Abluft/Zuluft an zwei Punkten bestätigt.
+- **Kegelfilter im Abluftventil:** Im Schritt `aus` wurde „gewechselt“ mit `j` beantwortet. Danach (`kegel_neu`, noch alte Gerätefilter) Abluft −154 (−8 %), Zuluft −43 (−3 %) gegenüber Stufe 1 vorher. Offen: Der Anteil kann auch an den 20 min Stillstand liegen; die Angabe zum Wechsel ist noch zu bestätigen (der Filter war laut Nutzer erst 7 Tage alt).
+- **`0xBC` (hohe Konfidenz, Gegenprobe jetzt vorhanden):** Vorher in Stufe 1–3 jeweils ca. 110–120 s nach dem Stufenwechsel da, am Display bestätigt. Nach dem Kegelschritt über 240 s weg, am Display ebenfalls weg. Nachher in Stufe 1 (240 s) und 2 nicht da, **in Stufe 3 aber kurz da** (t ≈ 600–613 s, ca. 120 s nach dem Wechsel auf Stufe 3). Ob die Meldung dabei im Display stand, wurde nicht abgefragt.
+- **`0xA8`/`0xAA` in 20 min „aus“:** fallen langsam 17 → 16, `0xAC` 18 → 17, `0xA6` steigt 11 → 13 (Fühler im stehenden Gerät). Ein Rechenwert aus Luftmenge und Heizleistung hätte ohne Luftstrom keine Grundlage. **Deutung (mittlere bis hohe Konfidenz):** echte Fühler. Einzelne Ausreißer (0, 1, 8, 31) sind Lesefehler.
+- **`A9:AB` und `AD:AF` vor und nach dem Filterwechsel unverändert** (Stufe 1–3: 1361/1453, 1456/1455, 1861/1779), passend zu gespeicherten Bezugswerten.
+
+**Abgebrochener Filterabgleich P14 (Störung „Selbsttest 67“):** Danach in Stufe 1 `A9:AB` = **1159** (vorher 1361) und `AD:AF` = **1669** (vorher 1453). Die neuen Werte liegen fast genau auf den gemessenen Drehzahlen mit neuen Filtern (Zuluft 1148–1176, Abluft 1642–1668). **Hypothese (hohe Konfidenz):** `A9:AB` = Bezugsdrehzahl **Zuluft**, `AD:AF` = Bezugsdrehzahl **Abluft**, von P14 geschrieben. Offen: ob P14 auch Stufe 2 und 3 schon geschrieben hat (der Lauf war nur in Stufe 1), in welchem Schritt die Störung kam und was 67 bedeutet. Ein eigenes Register für die Störung ist in 33 s nicht erkennbar; `0xBC` fehlte, ist nach 33 s aber nicht aussagekräftig. Test: P14 vollständig mit `--plan filterabgleich` wiederholen.
 
 ### Registerbilanz (26 Adressen, Stand 2026-12-22 abends)
 

@@ -30,10 +30,12 @@ Prüft auf den Mitschnitten in `captures/`: Stufenfolgen (`stufe_a..d`), Sollwer
 brew install git gh python
 gh auth login
 gh repo clone flexcwheeler1/hrv21-bus && cd hrv21-bus
-python3 -m venv .venv                     # noetig: Homebrew-Python erlaubt kein pip install ins System
+/opt/homebrew/bin/python3 -m venv .venv   # Homebrew-Python; erlaubt kein pip install ins System, daher venv
 .venv/bin/pip install aioesphomeapi
 .venv/bin/python -I tests/test_hrv_decode.py
 .venv/bin/python -I tools/hrv_session.py --only untaetig
 ```
 
 `hrv_session.py` selbst im Terminal starten, nicht über einen KI-Assistenten: Es wartet auf Eingaben und fragt den API-Schlüssel verdeckt ab. Findet der Mac `hrv21.local` nicht, `--host IP-ADRESSE` anhängen. macOS fragt eventuell nach dem Zugriff auf das lokale Netzwerk.
+
+Das venv nicht mit dem Apple-Python (`/usr/bin/python3`, 3.9) anlegen: Dafür installiert pip nur ein altes `aioesphomeapi` (35.x), und die Verbindung endet nach 30 s mit `TimeoutAPIError: Timeout waiting for HelloResponse, ConnectResponse`. Mit Homebrew-Python und aktuellem `aioesphomeapi` (46.x) geht es. Bricht die WLAN-Verbindung des ESP ab, baut `hrv_session.py` sie nicht neu auf: Kommen in einem Schritt keine Frames mehr, abbrechen und neu starten.
