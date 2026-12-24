@@ -99,6 +99,24 @@ class Component(unittest.TestCase):
             t += 2
         self.assertEqual(self.replay(frame_lines(fr))['airflow_raw'], [163])
 
+    def test_supply_air_temp(self):
+        self.assertTrue(self.ses['supply_air_temp'])
+        self.assertTrue(all(15 <= v <= 19 for v in self.ses['supply_air_temp']))
+
+    def test_rpm_reference(self):
+        # Sitzung 21.12. (Stufe 1 und 2): Bezugswerte aus P14, A9:AB = Zuluft, AD:AF = Abluft
+        self.assertEqual(self.ses['supply_rpm_ref'][0], 1361)
+        self.assertEqual(self.ses['exhaust_rpm_ref'][0], 1453)
+        self.assertIn(1456, self.ses['supply_rpm_ref'])
+        self.assertIn(1455, self.ses['exhaust_rpm_ref'])
+
+    def test_filter_warning_follows_bc(self):
+        # Sitzung 22.12.: Meldung da, verschwindet bei Auto und beim Ausschalten, kommt wieder
+        ses = h.load_session(os.path.join(CAP, 'session_20261222_2048.jsonl'))
+        res = self.replay(frame_lines(ses['frames']))
+        self.assertEqual(res['filter'][0], 1)
+        self.assertIn(0, res['filter'])
+
     def test_rpm_range(self):
         self.assertTrue(all(800 < v < 2500 for v in self.ses['supply_rpm'] + self.ses['exhaust_rpm']))
         self.assertTrue(1550 < self.ses['supply_rpm'][-1] < 1620)

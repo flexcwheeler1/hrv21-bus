@@ -6,6 +6,7 @@ from esphome.components import binary_sensor, sensor, text_sensor
 from esphome.const import (
     CONF_ID,
     DEVICE_CLASS_CONNECTIVITY,
+    DEVICE_CLASS_PROBLEM,
     ENTITY_CATEGORY_DIAGNOSTIC,
     STATE_CLASS_MEASUREMENT,
     STATE_CLASS_TOTAL_INCREASING,
@@ -30,7 +31,11 @@ CONF_RAW = "raw"
 CONF_EXHAUST_RPM = "exhaust_rpm"
 CONF_SUPPLY_RPM = "supply_rpm"
 CONF_AIRFLOW_RAW = "airflow_raw"
-CONF_SUPPLY_TEMP = "supply_temp"
+CONF_SUPPLY_TEMP = "supply_temp"  # alter Name fuer outdoor_temp (0xA6), bleibt fuer bestehende YAMLs
+CONF_OUTDOOR_TEMP = "outdoor_temp"
+CONF_SUPPLY_AIR_TEMP = "supply_air_temp"
+CONF_SUPPLY_RPM_REFERENCE = "supply_rpm_reference"
+CONF_EXHAUST_RPM_REFERENCE = "exhaust_rpm_reference"
 CONF_EXHAUST_TEMP = "exhaust_temp"
 CONF_ADDRESS = "address"
 CONF_DIAGNOSTICS = "diagnostics"
@@ -38,6 +43,10 @@ CONF_BUS_ACTIVE = "bus_active"
 CONF_BUS_TIMEOUT = "bus_timeout"
 CONF_FRAMES_REJECTED = "frames_rejected"
 CONF_PADDING_ANOMALIES = "padding_anomalies"
+
+TEMP_SCHEMA = sensor.sensor_schema(
+    unit_of_measurement="°C", accuracy_decimals=0, device_class="temperature", state_class=STATE_CLASS_MEASUREMENT
+)
 
 CONFIG_SCHEMA = cv.Schema(
     {
@@ -82,12 +91,17 @@ CONFIG_SCHEMA = cv.Schema(
             unit_of_measurement="rpm", accuracy_decimals=0, icon="mdi:fan", state_class=STATE_CLASS_MEASUREMENT
         ),
         cv.Optional(CONF_AIRFLOW_RAW): sensor.sensor_schema(accuracy_decimals=0, icon="mdi:air-filter"),
-        cv.Optional(CONF_SUPPLY_TEMP): sensor.sensor_schema(
-            unit_of_measurement="°C", accuracy_decimals=0, device_class="temperature", state_class=STATE_CLASS_MEASUREMENT
+        # Bezugsdrehzahlen aus dem Filterabgleich P14, je Stufe; A9:AB = Zuluft, AD:AF = Abluft (hohe Konfidenz)
+        cv.Optional(CONF_SUPPLY_RPM_REFERENCE): sensor.sensor_schema(
+            unit_of_measurement="rpm", accuracy_decimals=0, icon="mdi:fan-alert", state_class=STATE_CLASS_MEASUREMENT
         ),
-        cv.Optional(CONF_EXHAUST_TEMP): sensor.sensor_schema(
-            unit_of_measurement="°C", accuracy_decimals=0, device_class="temperature", state_class=STATE_CLASS_MEASUREMENT
+        cv.Optional(CONF_EXHAUST_RPM_REFERENCE): sensor.sensor_schema(
+            unit_of_measurement="rpm", accuracy_decimals=0, icon="mdi:fan-alert", state_class=STATE_CLASS_MEASUREMENT
         ),
+        cv.Exclusive(CONF_OUTDOOR_TEMP, "outdoor_temp"): TEMP_SCHEMA,  # 0xA6
+        cv.Exclusive(CONF_SUPPLY_TEMP, "outdoor_temp"): TEMP_SCHEMA,   # alter Name, gleiche Adresse 0xA6
+        cv.Optional(CONF_SUPPLY_AIR_TEMP): TEMP_SCHEMA,                # 0xAA, Kandidat Zuluft
+        cv.Optional(CONF_EXHAUST_TEMP): TEMP_SCHEMA,
         cv.Optional(CONF_STAGE): sensor.sensor_schema(
             accuracy_decimals=0, icon="mdi:fan", state_class=STATE_CLASS_MEASUREMENT
         ),
@@ -101,8 +115,9 @@ CONFIG_SCHEMA = cv.Schema(
             accuracy_decimals=0, icon="mdi:thermometer-lines"
         ),
         cv.Optional(CONF_AUTO_MODE): binary_sensor.binary_sensor_schema(icon="mdi:fan-auto"),
+        # Meldung "Abluftfilter wechseln" = 0xBC im Zyklus (hohe Konfidenz)
         cv.Optional(CONF_FILTER_WARNING): binary_sensor.binary_sensor_schema(
-            icon="mdi:air-filter"
+            icon="mdi:air-filter", device_class=DEVICE_CLASS_PROBLEM
         ),
     }
 ).extend(cv.COMPONENT_SCHEMA)
@@ -131,8 +146,11 @@ async def to_code(config):
     for conf in config.get(CONF_RAW, []):
         cg.add(var.add_raw_sensor(conf[CONF_ADDRESS], await sensor.new_sensor(conf)))
     for key, setter in ((CONF_EXHAUST_RPM, var.set_exhaust_rpm_sensor), (CONF_SUPPLY_RPM, var.set_supply_rpm_sensor),
-                        (CONF_AIRFLOW_RAW, var.set_airflow_raw_sensor), (CONF_SUPPLY_TEMP, var.set_supply_temp_sensor),
-                        (CONF_EXHAUST_TEMP, var.set_exhaust_temp_sensor)):
+                        (CONF_AIRFLOW_RAW, var.set_airflow_raw_sensor), (CONF_SUPPLY_TEMP, var.set_outdoor_temp_sensor),
+                        (CONF_OUTDOOR_TEMP, var.set_outdoor_temp_sensor), (CONF_SUPPLY_AIR_TEMP, var.set_supply_air_temp_sensor),
+                        (CONF_EXHAUST_TEMP, var.set_exhaust_temp_sensor),
+                        (CONF_SUPPLY_RPM_REFERENCE, var.set_supply_rpm_reference_sensor),
+                        (CONF_EXHAUST_RPM_REFERENCE, var.set_exhaust_rpm_reference_sensor)):
         if key in config:
             cg.add(setter(await sensor.new_sensor(config[key])))
     if CONF_STAGE in config:

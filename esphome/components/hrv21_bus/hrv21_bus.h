@@ -21,7 +21,12 @@ class Hrv21Bus : public Component {
   void set_exhaust_rpm_sensor(sensor::Sensor *s) { this->add_pair_(0xB4, 0xB6, s, 30000, 5000); }   // hi, lo
   void set_supply_rpm_sensor(sensor::Sensor *s) { this->add_pair_(0xB0, 0xB2, s, 30000, 5000); }
   void set_airflow_raw_sensor(sensor::Sensor *s) { this->add_pair_(0xA0, 0xA2, s, 0, 3000); }  // eingesparte Heizleistung (W)
-  void set_supply_temp_sensor(sensor::Sensor *s) { this->supply_temp_ = s; }                  // 0xA6, Kandidat
+  void set_outdoor_temp_sensor(sensor::Sensor *s) { this->outdoor_temp_ = s; }                // 0xA6 Aussenluft (Frischluft)
+  void set_supply_temp_sensor(sensor::Sensor *s) { this->set_outdoor_temp_sensor(s); }         // alter Name fuer 0xA6
+  void set_supply_air_temp_sensor(sensor::Sensor *s) { this->supply_air_temp_ = s; }          // 0xAA, Kandidat Zuluft
+  // Bezugsdrehzahlen aus dem Filterabgleich P14 (je Stufe gespeichert), siehe docs/protocol.md
+  void set_supply_rpm_reference_sensor(sensor::Sensor *s) { this->add_pair_(0xA9, 0xAB, s, 0, 5000); }
+  void set_exhaust_rpm_reference_sensor(sensor::Sensor *s) { this->add_pair_(0xAD, 0xAF, s, 0, 5000); }
   void set_exhaust_temp_sensor(sensor::Sensor *s) { this->exhaust_temp_ = s; }                // 0xAC, Kandidat
   void set_log_frames(bool v) { this->log_frames_ = v; }
   void set_validate_d0(bool v) { this->validate_d0_ = v; }
@@ -99,9 +104,10 @@ class Hrv21Bus : public Component {
   }
   void update_pair_(Pair &p, uint8_t addr, uint16_t data, uint32_t now);
   void check_stale_(uint32_t now);
-  sensor::Sensor *supply_temp_{nullptr};
+  sensor::Sensor *outdoor_temp_{nullptr};
   sensor::Sensor *exhaust_temp_{nullptr};
-  float last_supply_temp_{-1}, last_exhaust_temp_{-1};
+  sensor::Sensor *supply_air_temp_{nullptr};
+  float last_outdoor_temp_{-1}, last_exhaust_temp_{-1}, last_supply_air_temp_{-1};
   static inline uint8_t val_(uint16_t data9) { return (uint8_t) (255 - (data9 & 0xFF)); }
   static bool is_known_addr_(uint8_t addr);
   // Begrenztes Seen-Set: true, wenn (key) neu ist und noch Platz war -> nur dann loggen (kein Log-Flut)
