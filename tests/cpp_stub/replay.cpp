@@ -13,9 +13,14 @@ using namespace esphome;
 int main() {
   static hrv21_bus::Hrv21Bus bus;
   static sensor::Sensor stage{"stage"}, soll{"setpoint"}, zu{"supply_temp"}, ab{"exhaust_temp"}, zr{"supply_rpm"},
-      ar{"exhaust_rpm"}, air{"airflow_raw"}, a8{"raw_A8"};
+      ar{"exhaust_rpm"}, air{"airflow_raw"}, a8{"raw_A8"}, zl{"supply_air_temp"}, zref{"supply_rpm_ref"},
+      aref{"exhaust_rpm_ref"};
   static text_sensor::TextSensor diag{"diag"};
-  static binary_sensor::BinarySensor autom{"auto"};
+  static binary_sensor::BinarySensor autom{"auto"}, filt{"filter"};
+  bus.set_filter_warning_sensor(&filt);
+  bus.set_supply_air_temp_sensor(&zl);
+  bus.set_supply_rpm_reference_sensor(&zref);
+  bus.set_exhaust_rpm_reference_sensor(&aref);
   bus.set_auto_mode_sensor(&autom);
   bus.set_stage_sensor(&stage);
   bus.set_setpoint_sensor(&soll);

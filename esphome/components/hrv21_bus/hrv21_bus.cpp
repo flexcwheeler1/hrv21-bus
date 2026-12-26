@@ -13,7 +13,7 @@ static const uint16_t STAGE_B9[4] = {0b111110001, 0b111101101, 0b111100101, 0b11
 // Die 25 Adressen des vollen Polling-Zyklus plus 0xBC, die nur zeitweise vorkommt (siehe docs/protocol.md)
 static const uint8_t KNOWN_ADDR[26] = {0xA0, 0xA2, 0xA4, 0xA6, 0xA7, 0xA8, 0xA9, 0xAA, 0xAB, 0xAC, 0xAD, 0xAE, 0xAF,
                                        0xB0, 0xB1, 0xB2, 0xB4, 0xB6, 0xB7, 0xB8, 0xB9, 0xBA, 0xBB, 0xBC, 0xBD, 0xBE};
-// 0xBC: kommt und geht in Bloecken, fast immer mit diesen Datenbits. Bedeutung offen, KEINE Filterwarnung.
+// 0xBC: kommt und geht in Bloecken, fast immer mit diesen Datenbits. Meldung "Abluftfilter wechseln" (hohe Konfidenz).
 static const uint16_t BC_EXPECTED9 = 0b111111101;
 
 bool Hrv21Bus::is_known_addr_(uint8_t addr) {
@@ -62,13 +62,14 @@ void Hrv21Bus::dump_config() {
   LOG_SENSOR("  ", "Stufe", this->stage_);
   LOG_SENSOR("  ", "Sollwert", this->setpoint_);
   LOG_SENSOR("  ", "0xBA roh (Bedeutung offen)", this->exhaust_raw_);
-  LOG_SENSOR("  ", "Zuluft-Temperatur (Kandidat)", this->supply_temp_);
+  LOG_SENSOR("  ", "Aussenluft-Temperatur (0xA6)", this->outdoor_temp_);
+  LOG_SENSOR("  ", "Zuluft-Temperatur (0xAA, Kandidat)", this->supply_air_temp_);
   LOG_SENSOR("  ", "Abluft-Temperatur (Kandidat)", this->exhaust_temp_);
   for (auto &p : this->pairs_) {
     ESP_LOGCONFIG(TAG, "  Paar 0x%02X*256+0x%02X", p.hi_addr, p.lo_addr);
     LOG_SENSOR("    ", "Sensor", p.sensor);
   }
-  LOG_BINARY_SENSOR("  ", "0xBC im Zyklus (Bedeutung offen)", this->filter_warning_);
+  LOG_BINARY_SENSOR("  ", "Filtermeldung (0xBC im Zyklus)", this->filter_warning_);
   for (auto &r : this->raw_) {
     ESP_LOGCONFIG(TAG, "  Rohwert Adresse 0x%02X", r.addr);
     LOG_SENSOR("    ", "Sensor", r.sensor);
@@ -403,10 +404,11 @@ void Hrv21Bus::handle_frame_(uint8_t addr, uint16_t data) {  // data = 9 Datenbi
       }
       break;
     }
-    case 0xA6:  // Kandidat Zulufttemperatur (ganze Grad, 1 Displaypunkt)
-    case 0xAC: {  // Kandidat Ablufttemperatur (ganze Grad, 1 Displaypunkt)
-      sensor::Sensor *s = (addr == 0xA6) ? this->supply_temp_ : this->exhaust_temp_;
-      float &last = (addr == 0xA6) ? this->last_supply_temp_ : this->last_exhaust_temp_;
+    case 0xA6:    // Aussenluft vor dem Waermetauscher (Display Z2 "Frischluft"), ganze Grad
+    case 0xAA:    // Kandidat Zulufttemperatur (gemessen, traeger Fuehler), ganze Grad
+    case 0xAC: {  // Kandidat Ablufttemperatur (ganze Grad)
+      sensor::Sensor *s = (addr == 0xA6) ? this->outdoor_temp_ : (addr == 0xAA) ? this->supply_air_temp_ : this->exhaust_temp_;
+      float &last = (addr == 0xA6) ? this->last_outdoor_temp_ : (addr == 0xAA) ? this->last_supply_air_temp_ : this->last_exhaust_temp_;
       float t = (float) val_(data);
       if (confirmed && s != nullptr && t <= 60.0f && last != t) {  // grobe Plausibilitaet gegen Lesefehler
         last = t;
@@ -451,7 +453,7 @@ void Hrv21Bus::handle_frame_(uint8_t addr, uint16_t data) {  // data = 9 Datenbi
       }
       break;
     }
-    case 0xBC:  // Bedeutung offen: Sensor zeigt nur, ob 0xBC im Zyklus ist (KEINE Filterwarnung)
+    case 0xBC:  // Meldung "Abluftfilter wechseln" (hohe Konfidenz, Gegenprobe Filterwechsel 2026-12-24)
       if (data != BC_EXPECTED9) {  // andere Datenbits als beobachtet: nicht werten
         this->bc_unexpected_++;
         if (this->first_seen_(this->seen_bc_, &this->n_seen_bc_, data))

@@ -12,17 +12,20 @@ Zahlenformat: `val(Adresse) = 255 − (niedrige 8 der 9 Datenbits)`, 16-Bit-Zahl
 |---|---|---|
 | `stage` (Lüftungsstufe 1–4) | `val(0xBD) − 136` (0xB9 als Gegenprobe) | gesichert |
 | `setpoint` (Zuluft-Soll, °C, 0,1 Schritte) | `10 + val(0xB7)/10` | gesichert |
-| `exhaust_rpm`, `supply_rpm` | `val(0xB4)·256 + val(0xB6)`, `val(0xB0)·256 + val(0xB2)` | je 1 Punkt, plausibel. Median über 3 Werte, höchstens alle 30 s; nach 10 min ohne Update unbekannt |
-| `exhaust_temp`, `supply_temp` (Kandidaten) | `val(0xAC)`, `val(0xA6)` | je 1 Displaypunkt, ganze Grad. `supply_temp` ist trotz des Namens vermutlich die angesaugte **Außenluft**; der Name bleibt bis zur Bestätigung am Display. Kandidat für die Zuluft: `0xAA` über `raw`, `255 − (Rohwert mod 256)` |
+| `exhaust_rpm`, `supply_rpm` | `val(0xB4)·256 + val(0xB6)`, `val(0xB0)·256 + val(0xB2)` | gesichert, 2 Displaypunkte (Z1). Median über 3 Werte, höchstens alle 30 s; nach 10 min ohne Update unbekannt |
+| `outdoor_temp` (Außenluft) | `val(0xA6)` | hohe Konfidenz (Display Z2 „Frischluft“), ganze Grad. Hieß früher `supply_temp`; der alte Schlüssel geht weiter, misst aber dasselbe |
+| `supply_air_temp` (Kandidat Zuluft) | `val(0xAA)` | mittlere bis hohe Konfidenz: vermutlich gemessen (träge, driftet bei Stillstand), ganze Grad. Z2 zeigt für die Zuluft `--` |
+| `exhaust_temp` (Kandidat) | `val(0xAC)` | ganze Grad, Display Z2 und Standardanzeige passen |
 | `airflow_raw` | `val(0xA0)·256 + val(0xA2)` | trotz des Namens sehr wahrscheinlich die **eingesparte Heizleistung in Watt**; der Name bleibt aus Kompatibilität |
 | `exhaust_raw` | `0xBA` | Kandidat für die Abluft mit Zehnteln: `4,7 + (255 − roh mod 256)/10` °C |
-| `filter_warning` | ob `0xBC` im Zyklus ist | **keine** Filterwarnung, nicht für Automationen nutzen |
+| `filter_warning` (Filtermeldung) | ob `0xBC` im Zyklus ist | Meldung „Abluftfilter wechseln“, hohe Konfidenz (Gegenprobe Filterwechsel 2026-12-24). Das Gerät bewertet etwa 2 min nach jedem Stufenwechsel neu; dazwischen ist sie kurz aus |
+| `supply_rpm_reference`, `exhaust_rpm_reference` | `val(0xA9)·256 + val(0xAB)`, `val(0xAD)·256 + val(0xAF)` | Bezugsdrehzahlen aus dem Filterabgleich P14 für die **aktuelle** Stufe (Stufe 4 zeigt die Werte von 3). Zuordnung Zuluft/Abluft: hohe Konfidenz. Nur bei Änderung veröffentlicht |
 
 Mit `log_frames: true` wird **jeder Frame** (Adresse + 9 Datenbits, Padding ignoriert) ins Log geschrieben, im selben Format wie `tools/hrv_decode.py frames`. Das ist gedacht, um weitere Adressen zuzuordnen.
 
 ## Weitere Rohwerte (`raw`)
 
-Mit `raw:` legst du beliebige Adressen als Sensoren an (9-Bit-Rohwert, nur bei Änderung veröffentlicht). Kein `throttle` verwenden: Es verschluckt die Korrektur nach einem Lesefehler und hält den Fehlwert fest. Gedacht zum Zuordnen weiterer Register über Verläufe im HA-Recorder (z. B. `0xA8`, `0xAA`, `0xAB`). Die früheren Umrechnungen aus `0xBA` und `0xB2`/`0xB6` mit eigenen Faktoren sind **widerlegt** und entfernt.
+Mit `raw:` legst du beliebige Adressen als Sensoren an (9-Bit-Rohwert, nur bei Änderung veröffentlicht). Kein `throttle` verwenden: Es verschluckt die Korrektur nach einem Lesefehler und hält den Fehlwert fest. Gedacht zum Zuordnen weiterer Register über Verläufe im HA-Recorder (z. B. `0xA8`, `0xB8`, `0xBE`). Die früheren Umrechnungen aus `0xBA` und `0xB2`/`0xB6` mit eigenen Faktoren sind **widerlegt** und entfernt.
 
 ## Diagnose (alles optional, bewusst wenige Entitäten)
 
@@ -59,4 +62,5 @@ Stufe, Sollwert, Temperaturen und Rohwerte werden erst veröffentlicht, wenn die
 - Eine Prüfsumme wurde nicht gefunden. Als einzige Plausibilitätsprüfung wird das aus D0 gemessene Adressbit 0 gegen die dekodierte Adresse geprüft (`validate_d0`, Standard an); nicht passende Frames werden verworfen und im Diagnosesensor `frames_rejected` gezählt. Weicht das Padding von `11` ab, steigt `padding_anomalies`; der Frame wird trotzdem verwendet. Bei Störungen können vereinzelt falsche Werte erscheinen.
 - Die D0-Prüfung läuft auch am ESP (im Betrieb unter 1 % verworfen). Kommt nach dem Flashen gar nichts an und `frames_rejected` steigt schnell, setze `validate_d0: false` und schick mir das Log.
 - Senden wird nicht unterstützt.
-- Temperaturen und Drehzahlen beruhen auf je einem Displaypunkt; `exhaust_raw` (0xBA) und `filter_warning` (0xBC) sind nicht zugeordnet.
+- *(überholt)* ~~Temperaturen und Drehzahlen beruhen auf je einem Displaypunkt; `exhaust_raw` (0xBA) und `filter_warning` (0xBC) sind nicht zugeordnet.~~ Stand 2026-12-24: Drehzahlen an 2 Displaypunkten bestätigt, `0xBC` als Filtermeldung mit hoher Konfidenz; Temperaturen weiter ganze Grad, `0xBA` Kandidat.
+- Umbenannte Entitäten (`HRV Filtermeldung`, `HRV Außenluft-Temperatur`) bekommen in Home Assistant eine neue Entitäts-ID; die alte bleibt als „nicht verfügbar“ stehen und kann gelöscht werden.
